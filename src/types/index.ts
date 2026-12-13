@@ -13,6 +13,9 @@ export type JobStatus =
 export interface Profile {
   firstName: string
   lastName: string
+  /** Coordonnées affichées en tête des CV générés. Elles restent dans le navigateur : aucun prompt ne les contient. */
+  email: string
+  phone: string
   education: string
   studyLevel: string
   city: string
@@ -185,6 +188,68 @@ export interface CoverLetters {
 /** État de l'annonce d'après la dernière vérification. '' = jamais vérifiée. */
 export type JobAvailability = '' | 'open' | 'expired' | 'doubtful'
 
+/** Mot-clé de l'offre qu'un logiciel de tri de candidatures (ATS) recherche dans le CV. */
+export interface CvKeyword {
+  term: string
+  /** Autres écritures acceptées (sigle, forme longue, anglais/français). */
+  variants: string[]
+  importance: 'required' | 'preferred'
+}
+
+export interface CvExperience {
+  title: string
+  organization: string
+  location: string
+  start: string
+  end: string
+  bullets: string[]
+}
+
+export interface CvProject {
+  name: string
+  context: string
+  bullets: string[]
+  technologies: string[]
+  link: string
+}
+
+export interface CvEducation {
+  degree: string
+  school: string
+  location: string
+  start: string
+  end: string
+  details: string[]
+}
+
+export interface CvSkillGroup {
+  label: string
+  items: string[]
+}
+
+/** CV adapté à une offre. Les coordonnées n'y figurent pas : elles viennent du profil au moment de l'affichage. */
+export interface TailoredCv {
+  /** Titre placé sous le nom, aligné sur l'intitulé de l'offre. */
+  headline: string
+  summary: string
+  skills: CvSkillGroup[]
+  experiences: CvExperience[]
+  projects: CvProject[]
+  education: CvEducation[]
+  certifications: string[]
+  languages: string[]
+  interests: string[]
+  /** Mots-clés relevés dans l'offre : servent au calcul du score ATS. */
+  keywords: CvKeyword[]
+  /** Ce que Claude a modifié par rapport au CV de base, et pourquoi. */
+  changes: string[]
+  /** Points que Claude n'a pas pu confirmer avec le profil : à vérifier avant d'envoyer le CV. */
+  toConfirm: string[]
+  /** Numéro de version : 1 à la première génération, puis +1 à chaque amélioration importée. */
+  revision: number
+  generatedAt: string
+}
+
 export interface JobOffer {
   id: string
   companyId: string | null
@@ -223,6 +288,8 @@ export interface JobOffer {
   compatibilityScore: number | null
   analysis: ClaudeAnalysis | null
   coverLetters: CoverLetters | null
+  /** CV adapté à cette offre, importé depuis Claude puis éventuellement retouché. */
+  cv: TailoredCv | null
   application: Application
   lastActionAt: string
   createdAt: string
@@ -237,6 +304,7 @@ export type PromptKind =
   | 'similarCompanies'
   | 'analyzeJob'
   | 'coverLetter'
+  | 'tailorCv'
   | 'findContacts'
   | 'contactMessage'
 

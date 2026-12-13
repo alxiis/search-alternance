@@ -228,3 +228,20 @@ html.theme-transition *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Impression du CV : page A4, noir sur blanc, quel que soit le thème ---------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111827 !important;
+  }
+  .cv-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

@@ -1,5 +1,5 @@
-import type { ClaudeAnalysis, CoverLetters, JobAvailability } from '../types'
-import { emptyAnalysis } from '../lib/factories'
+import type { ClaudeAnalysis, CoverLetters, CvKeyword, JobAvailability, TailoredCv } from '../types'
+import { emptyAnalysis, emptyCv } from '../lib/factories'
 import { coerceIsoDate, nowIso } from '../utils/dates'
 import { normalizeContractType, normalizeText, unique } from '../utils/text'
 import { toSafeHttpUrl } from '../utils/url'
@@ -42,6 +42,7 @@ export interface RawJob {
   availability: JobAvailability
   analysis: ClaudeAnalysis | null
   coverLetters: CoverLetters | null
+  cv: TailoredCv | null
 }
 
 export interface ParsedPayload {
@@ -50,6 +51,7 @@ export interface ParsedPayload {
   /** Analyse / lettres fournies sans offre (cible = offre depuis laquelle l'import est lancé). */
   loneAnalysis: ClaudeAnalysis | null
   loneLetters: CoverLetters | null
+  loneCv: TailoredCv | null
   /** Index de l'offre "singulière" (clé `job`) dans `jobs`, si présente. */
   primaryJobIndex: number | null
   /** Vrai si la première entreprise vient de la clé singulière `company` : c'est elle que la réponse concerne. */
@@ -61,7 +63,7 @@ export type ParseResult = { ok: true; payload: ParsedPayload } | { ok: false; er
 
 type Obj = Record<string, unknown>
 
-const KNOWN_KEYS = ['companies', 'jobs', 'company', 'job', 'analysis', 'coverLetters']
+const KNOWN_KEYS = ['companies', 'jobs', 'company', 'job', 'analysis', 'coverLetters', 'cv']
 
 function isObj(v: unknown): v is Obj {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -211,6 +213,90 @@ function normalizeLetters(raw: unknown): CoverLetters | null {
   return letters.full || letters.short || letters.email || letters.linkedin ? letters : null
 }
 
+/** Liste de lignes : un tableau, ou un texte à raison d'une ligne par élément (les virgules d'une phrase sont gardées). */
+function lines(v: unknown): string[] {
+  if (Array.isArray(v)) return unique(v.map((x) => (isObj(x) ? str(x.text ?? x.name ?? x.title ?? x.label) : str(x))).filter(Boolean))
+  return unique(str(v).split(/\n+/).map((x) => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean))
+}
+
+const objects = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : [])
+
+function cvSkills(raw: unknown): TailoredCv['skills'] {
+  // Trois écritures tolérées : [{ label, items }], une simple liste, ou { "Langages": [...], "Outils": [...] }.
+  if (Array.isArray(raw)) {
+    if (raw.every((x) => !isObj(x))) {
+      const items = strList(raw)
+      return items.length ? [{ label: 'Compétences', items }] : []
+    }
+    return objects(raw)
+      .map((g) => ({ label: str(g.label ?? g.name ?? g.category) || 'Compétences', items: strList(g.items ?? g.skills ?? g.values) }))
+      .filter((g) => g.items.length > 0)
+  }
+  if (isObj(raw)) {
+    return Object.entries(raw)
+      .map(([label, items]) => ({ label: label.trim(), items: strList(items) }))
+      .filter((g) => g.label && g.items.length > 0)
+  }
+  return []
+}
+
+function cvKeywords(raw: unknown): CvKeyword[] {
+  if (!Array.isArray(raw)) return []
+  const keywords: CvKeyword[] = []
+  for (const k of raw) {
+    const term = isObj(k) ? str(k.term ?? k.keyword ?? k.name) : str(k)
+    if (!term || keywords.some((x) => normalizeText(x.term) === normalizeText(term))) continue
+    const importance = isObj(k) && /prefer|apprec|bonus|plus|souhait|nice|option/i.test(str(k.importance)) ? 'preferred' : 'required'
+    keywords.push({ term, variants: isObj(k) ? lines(k.variants ?? k.synonyms) : [], importance })
+  }
+  return keywords
+}
+
+function normalizeCv(raw: unknown, warnings: string[], label: string): TailoredCv | null {
+  if (!isObj(raw)) return null
+  const cv: TailoredCv = {
+    ...emptyCv(),
+    headline: str(raw.headline ?? raw.title),
+    summary: str(raw.summary ?? raw.profile),
+    skills: cvSkills(raw.skills),
+    experiences: objects(raw.experiences ?? raw.experience).map((e) => ({
+      title: str(e.title ?? e.position ?? e.role),
+      organization: str(e.organization ?? e.company ?? e.employer),
+      location: str(e.location),
+      start: str(e.start ?? e.startDate),
+      end: str(e.end ?? e.endDate),
+      bullets: lines(e.bullets ?? e.missions ?? e.description),
+    })).filter((e) => e.title || e.organization),
+    projects: objects(raw.projects).map((p) => ({
+      name: str(p.name ?? p.title),
+      context: str(p.context),
+      bullets: lines(p.bullets ?? p.description),
+      technologies: strList(p.technologies ?? p.stack),
+      link: toSafeHttpUrl(str(p.link ?? p.url)),
+    })).filter((p) => p.name),
+    education: objects(raw.education).map((e) => ({
+      degree: str(e.degree ?? e.title ?? e.diploma),
+      school: str(e.school ?? e.institution),
+      location: str(e.location),
+      start: str(e.start ?? e.startDate),
+      end: str(e.end ?? e.endDate),
+      details: lines(e.details ?? e.description),
+    })).filter((e) => e.degree || e.school),
+    certifications: lines(raw.certifications),
+    languages: lines(raw.languages),
+    interests: lines(raw.interests),
+    keywords: cvKeywords(raw.keywords),
+    changes: lines(raw.changes),
+    toConfirm: lines(raw.toConfirm),
+  }
+  if (!cv.summary && !cv.skills.length && !cv.experiences.length && !cv.projects.length && !cv.education.length) {
+    warnings.push(`${label} : CV vide (ni résumé, ni compétences, ni expériences, ni formation), ignoré.`)
+    return null
+  }
+  if (!cv.keywords.length) warnings.push(`${label} : aucun mot-clé de l'offre fourni, le score ATS ne pourra s'appuyer que sur les compétences enregistrées sur l'offre.`)
+  return cv
+}
+
 function normalizeContacts(raw: unknown, warnings: string[], label: string): ContactInput[] {
   if (!Array.isArray(raw)) return []
   const contacts: ContactInput[] = []
@@ -294,6 +380,7 @@ function normalizeJob(raw: unknown, fallbackCompany: string, warnings: string[],
     availability: availability(raw.availability ?? raw.status),
     analysis: normalizeAnalysis(raw.analysis, warnings, label),
     coverLetters: normalizeLetters(raw.coverLetters),
+    cv: normalizeCv(raw.cv, warnings, `${label}.cv`),
   }
 }
 
@@ -302,7 +389,7 @@ function mergeCandidate(target: Obj, source: Obj): void {
     const add = source[key]
     if (Array.isArray(add)) target[key] = [...(Array.isArray(target[key]) ? (target[key] as unknown[]) : []), ...add]
   }
-  for (const key of ['company', 'job', 'analysis', 'coverLetters']) {
+  for (const key of ['company', 'job', 'analysis', 'coverLetters', 'cv']) {
     if (source[key] !== undefined && target[key] === undefined) target[key] = source[key]
   }
 }
@@ -364,19 +451,23 @@ export function parseClaudeText(text: string): ParseResult {
 
   const analysis = normalizeAnalysis(merged.analysis, warnings, 'analysis')
   const letters = normalizeLetters(merged.coverLetters)
+  const cv = normalizeCv(merged.cv, warnings, 'cv')
   let loneAnalysis: ClaudeAnalysis | null = null
   let loneLetters: CoverLetters | null = null
+  let loneCv: TailoredCv | null = null
   const primary = primaryJobIndex === null ? undefined : jobs[primaryJobIndex]
   if (primary) {
     primary.analysis = primary.analysis ?? analysis
     primary.coverLetters = primary.coverLetters ?? letters
+    primary.cv = primary.cv ?? cv
   } else {
     loneAnalysis = analysis
     loneLetters = letters
+    loneCv = cv
   }
 
-  if (!companies.length && !jobs.length && !loneAnalysis && !loneLetters) {
-    return { ok: false, error: 'Le JSON est valide mais ne contient aucune entreprise, offre, analyse ou lettre exploitable.' }
+  if (!companies.length && !jobs.length && !loneAnalysis && !loneLetters && !loneCv) {
+    return { ok: false, error: 'Le JSON est valide mais ne contient aucune entreprise, offre, analyse, lettre ou CV exploitable.' }
   }
-  return { ok: true, payload: { companies, jobs, loneAnalysis, loneLetters, primaryJobIndex, hasPrimaryCompany: singleCompany !== null, warnings } }
+  return { ok: true, payload: { companies, jobs, loneAnalysis, loneLetters, loneCv, primaryJobIndex, hasPrimaryCompany: singleCompany !== null, warnings } }
 }

@@ -22,7 +22,7 @@ function Badge({ tone, children }: { tone: 'new' | 'dup' | 'target'; children: s
   return <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', cls)}>{children}</span>
 }
 
-function ItemRow({ item, checked, onToggle }: { item: ImportItem; checked: boolean; onToggle: () => void }) {
+function ItemRow({ item, checked, onToggle, targetTitle }: { item: ImportItem; checked: boolean; onToggle: () => void; targetTitle?: string }) {
   const existing = item.existingId !== null
   let title: string
   let subtitle: string
@@ -35,10 +35,11 @@ function ItemRow({ item, checked, onToggle }: { item: ImportItem; checked: boole
     subtitle = [item.raw.sector, item.raw.location, contacts ? `${contacts} contact${contacts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || 'Entreprise'
     badge = item.isTarget ? <Badge tone="target">Entreprise ciblée · complétée</Badge> : existing ? <Badge tone="dup">Existe déjà · complétée</Badge> : <Badge tone="new">Nouvelle</Badge>
   } else {
-    title = item.raw.title || item.raw.url || 'Offre'
+    // Une analyse, une lettre ou un CV seuls n'ont pas de titre d'offre : on montre celui de l'offre ciblée.
+    title = item.raw.title || item.raw.url || (item.isTarget && targetTitle) || 'Offre'
     subtitle = [item.raw.companyName, item.raw.location, item.raw.contractType].filter(Boolean).join(' · ')
     badge = item.isTarget ? (
-      <Badge tone="target">Offre analysée · mise à jour</Badge>
+      <Badge tone="target">Offre ciblée · mise à jour</Badge>
     ) : existing ? (
       <Badge tone="dup">{`Doublon (${item.reason ? DUPLICATE_REASON_LABEL[item.reason] : 'déjà présente'}) · complétée`}</Badge>
     ) : (
@@ -51,6 +52,7 @@ function ItemRow({ item, checked, onToggle }: { item: ImportItem; checked: boole
         {!item.raw.analysis && item.raw.matchScore !== null && <ScoreBadge score={item.raw.matchScore} estimated />}
         <AvailabilityBadge availability={item.raw.availability} />
         {item.raw.coverLetters && <span>· lettre(s)</span>}
+        {item.raw.cv && <span>· CV adapté</span>}
         {item.raw.publishedAt && <span>· publiée le {item.raw.publishedAt}</span>}
       </div>
     )
@@ -83,7 +85,7 @@ export function ImportJsonModal({ targetJobId, targetCompanyId, onClose }: Props
   const fileInput = useRef<HTMLInputElement>(null)
 
   // Une analyse ou une lettre sans offre doit être rattachée à une offre : celle de la fiche, sinon celle choisie ici.
-  const needsTarget = Boolean(payload && !targetJobId && (payload.loneAnalysis || payload.loneLetters))
+  const needsTarget = Boolean(payload && !targetJobId && (payload.loneAnalysis || payload.loneLetters || payload.loneCv))
   const effectiveTargetId = targetJobId ?? (pickedTargetId || undefined)
   const targetJob = data.jobs.find((j) => j.id === targetJobId)
   const names = useMemo(() => new Map(data.companies.map((c) => [c.id, c.name])), [data.companies])
@@ -203,7 +205,7 @@ export function ImportJsonModal({ targetJobId, targetCompanyId, onClose }: Props
           <p className="text-xs text-muted-foreground">Décochez ce que vous ne voulez pas importer. Les doublons complètent l'existant sans écraser vos statuts ni vos notes.</p>
           {needsTarget && (
             <div className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-              <label htmlFor="import-target" className="font-medium">Cette réponse contient une analyse ou une lettre sans offre. À quelle offre la rattacher ?</label>
+              <label htmlFor="import-target" className="font-medium">Cette réponse contient une analyse, une lettre ou un CV sans offre. À quelle offre la rattacher ?</label>
               {targetChoices.length ? (
                 <select id="import-target" className="input mt-2" value={pickedTargetId} onChange={(e) => setPickedTargetId(e.target.value)}>
                   <option value="">— Choisir une offre —</option>
@@ -221,7 +223,7 @@ export function ImportJsonModal({ targetJobId, targetCompanyId, onClose }: Props
           )}
           <ul className="mt-2 divide-y divide-border">
             {items.map((item) => (
-              <ItemRow key={item.key} item={item} checked={selected[item.key] ?? true} onToggle={() => setSelected((s) => ({ ...s, [item.key]: !(s[item.key] ?? true) }))} />
+              <ItemRow key={item.key} item={item} targetTitle={data.jobs.find((j) => j.id === effectiveTargetId)?.title} checked={selected[item.key] ?? true} onToggle={() => setSelected((s) => ({ ...s, [item.key]: !(s[item.key] ?? true) }))} />
             ))}
           </ul>
         </div>

@@ -1,14 +1,16 @@
-import { ExternalLink, FileText, Import, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { ExternalLink, FileText, FileUser, Import, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ALL_STATUSES, CONTRACT_TYPES, STATUS_META, STUDY_LEVELS } from '../data/constants'
 import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
 import { copyText } from '../lib/clipboard'
-import type { JobAvailability, JobOffer, JobStatus } from '../types'
+import type { JobAvailability, JobOffer, JobStatus, TailoredCv } from '../types'
+import type { AtsReport } from '../utils/ats'
 import { addDays, formatDate, today } from '../utils/dates'
 import { cn } from '../utils/text'
 import { offerSearchUrl } from '../utils/url'
 import { ConfirmDialog } from './ConfirmDialog'
+import { CvTab } from './CvTab'
 import { EmptyState } from './EmptyState'
 import { Modal } from './Modal'
 import { AVAILABILITY_LABEL, AvailabilityBadge, ScoreBadge } from './ScoreBadge'
@@ -20,14 +22,16 @@ interface Props {
   onAnalyze: () => void
   onLetter: () => void
   onVerify: () => void
+  onCv: (previous?: { cv: TailoredCv; report: AtsReport }) => void
   onImport: () => void
 }
 
-type Tab = 'offer' | 'tracking' | 'analysis' | 'letters'
+type Tab = 'offer' | 'tracking' | 'analysis' | 'cv' | 'letters'
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'offer', label: 'Offre' },
   { id: 'tracking', label: 'Suivi' },
   { id: 'analysis', label: 'Analyse Claude' },
+  { id: 'cv', label: 'CV adapté' },
   { id: 'letters', label: 'Lettres' },
 ]
 
@@ -53,7 +57,7 @@ function Paragraph({ title, text }: { title: string; text: string }) {
   )
 }
 
-export function JobDetailsModal({ jobId, onClose, onAnalyze, onLetter, onVerify, onImport }: Props) {
+export function JobDetailsModal({ jobId, onClose, onAnalyze, onLetter, onVerify, onCv, onImport }: Props) {
   const { data, updateJob, setJobStatus, deleteJob } = useStore()
   const { notify } = useToast()
   const original = data.jobs.find((j) => j.id === jobId)
@@ -64,21 +68,37 @@ export function JobDetailsModal({ jobId, onClose, onAnalyze, onLetter, onVerify,
 
   const companyOf = (id: string | null | undefined) => data.companies.find((c) => c.id === id)?.name ?? ''
 
-  // Un import (analyse, lettre) modifie l'offre pendant que la fiche est ouverte : on resynchronise et on montre le résultat.
+  // Un import (analyse, lettre, CV) ou l'onglet CV modifie l'offre pendant que la fiche est ouverte. On reprend les
+  // nouvelles valeurs, sauf pour les champs que l'utilisateur est en train de modifier, puis on montre le résultat.
   const analyzedAt = original?.analysis?.analyzedAt
   const generatedAt = original?.coverLetters?.generatedAt
+  const cvAt = original?.cv?.generatedAt
   const updatedAt = original?.updatedAt
+  const stored = useRef(original)
   useEffect(() => {
     if (!original) return
-    setDraft(original)
-    setCompanyName(companyOf(original.companyId))
+    const previous = stored.current
+    stored.current = original
+    if (!previous) return setDraft(original)
+    setDraft((cur) => {
+      if (!cur) return original
+      const next = { ...original } as Record<string, unknown>
+      const before = previous as unknown as Record<string, unknown>
+      const mine = cur as unknown as Record<string, unknown>
+      for (const key of Object.keys(next)) {
+        if (key !== 'updatedAt' && JSON.stringify(mine[key]) !== JSON.stringify(before[key])) next[key] = mine[key]
+      }
+      return next as unknown as JobOffer
+    })
+    if (original.companyId !== previous.companyId) setCompanyName(companyOf(original.companyId))
   }, [updatedAt])
-  const seen = useRef({ analyzedAt, generatedAt })
+  const seen = useRef({ analyzedAt, generatedAt, cvAt })
   useEffect(() => {
     if (analyzedAt && analyzedAt !== seen.current.analyzedAt) setTab('analysis')
+    else if (cvAt && cvAt !== seen.current.cvAt) setTab('cv')
     else if (generatedAt && generatedAt !== seen.current.generatedAt) setTab('letters')
-    seen.current = { analyzedAt, generatedAt }
-  }, [analyzedAt, generatedAt])
+    seen.current = { analyzedAt, generatedAt, cvAt }
+  }, [analyzedAt, generatedAt, cvAt])
 
   if (!original || !draft) return null
 
@@ -149,6 +169,7 @@ export function JobDetailsModal({ jobId, onClose, onAnalyze, onLetter, onVerify,
               </a>
             )}
             <button className="btn-primary btn-sm" onClick={onAnalyze}><Sparkles className="h-3.5 w-3.5" aria-hidden /> Analyser avec Claude</button>
+            <button className="btn-secondary btn-sm" onClick={() => (original.cv ? setTab('cv') : onCv())}><FileUser className="h-3.5 w-3.5" aria-hidden /> CV adapté</button>
             <button className="btn-secondary btn-sm" onClick={onLetter}><FileText className="h-3.5 w-3.5" aria-hidden /> Générer ma lettre</button>
             <button className="btn-secondary btn-sm" onClick={onVerify} title="Demander à Claude si l'annonce est toujours en ligne et fiable"><ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Vérifier l'annonce</button>
             <button className="btn-secondary btn-sm" onClick={onImport}><Import className="h-3.5 w-3.5" aria-hidden /> Importer résultat Claude</button>
@@ -286,6 +307,8 @@ export function JobDetailsModal({ jobId, onClose, onAnalyze, onLetter, onVerify,
               <button className="btn-secondary" onClick={onImport}>Importer résultat Claude</button>
             </EmptyState>
           ))}
+
+        {tab === 'cv' && <CvTab job={original} company={ownerCompany} onPrompt={onCv} onImport={onImport} />}
 
         {tab === 'letters' &&
           (letters ? (
