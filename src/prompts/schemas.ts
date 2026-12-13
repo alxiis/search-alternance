@@ -114,6 +114,48 @@ export const CONTACTS_SCHEMA = obj([
   ])}`,
 ])
 
+const CV_LINES = [
+  `"headline": "Titre sous le nom, reprenant l'intitulé de l'offre (ex. Alternant développeur web full-stack)"`,
+  `"summary": "Résumé de 2 à 4 phrases orienté vers l'offre"`,
+  `"skills": ${arrayOf(obj([`"label": "Nom de la rubrique (ex. Langages, Outils, Méthodes)"`, `"items": ["Compétence"]`]))}`,
+  `"experiences": ${arrayOf(obj([
+    `"title": "Intitulé du poste occupé"`,
+    `"organization": "Entreprise ou structure"`,
+    `"location": "Ville"`,
+    `"start": "MM/AAAA"`,
+    `"end": "MM/AAAA ou Aujourd'hui"`,
+    `"bullets": ["Action concrète, avec résultat s'il est connu"]`,
+  ]))}`,
+  `"projects": ${arrayOf(obj([
+    `"name": "Nom du projet"`,
+    `"context": "Cadre (projet de formation, personnel, associatif…) et période"`,
+    `"bullets": ["Ce que j'ai fait"]`,
+    `"technologies": ["Technologie"]`,
+    `"link": "URL publique, sinon vide"`,
+  ]))}`,
+  `"education": ${arrayOf(obj([
+    `"degree": "Diplôme préparé ou obtenu"`,
+    `"school": "Établissement"`,
+    `"location": "Ville"`,
+    `"start": "AAAA"`,
+    `"end": "AAAA ou En cours"`,
+    `"details": ["Rythme d'alternance, spécialité, mention…"]`,
+  ]))}`,
+  `"certifications": ["Certification"]`,
+  `"languages": ["Langue — niveau"]`,
+  `"interests": ["Centre d'intérêt"]`,
+  `"keywords": ${arrayOf(obj([
+    `"term": "Mot-clé exact de l'offre"`,
+    `"variants": ["Autre écriture acceptée"]`,
+    `"importance": "required | preferred"`,
+  ]))}`,
+  `"changes": ["Modification apportée au CV de base, et pourquoi"]`,
+  `"toConfirm": ["Point à confirmer avant envoi"]`,
+]
+
+/** CV adapté : il est rattaché à l'offre depuis laquelle le prompt a été lancé. */
+export const CV_SCHEMA = obj([`"schemaVersion": 1`, `"cv": ${obj(CV_LINES)}`])
+
 export function coverLetterSchema(keys: string[]): string {
   return obj([`"schemaVersion": 1`, `"coverLetters": ${obj(keys.map((k) => `"${k}": "..."`))}`])
 }

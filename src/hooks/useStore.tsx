@@ -42,6 +42,8 @@ export interface Store {
   loadError: string | null
   data: AppData
   saveProfile: (p: Profile) => Promise<void>
+  /** Ajoute des compétences au profil (sans doublon), par exemple un mot-clé d'offre que l'on confirme maîtriser. */
+  addProfileSkills: (skills: string[]) => Promise<void>
   saveSettings: (patch: Partial<AppSettings>) => Promise<void>
   saveCriteria: (c: SearchCriteria) => Promise<void>
   deleteCriteria: (id: string) => Promise<void>
@@ -154,6 +156,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const profile = { ...p, updatedAt: nowIso() }
         commit((d) => ({ ...d, profile }))
         await persist(() => storage.saveProfile(profile))
+      },
+
+      async addProfileSkills(skills) {
+        const current = dataRef.current.profile
+        const merged = unique([...current.skills, ...skills.map((s) => s.trim()).filter(Boolean)])
+        if (merged.length === current.skills.length) return
+        await store.saveProfile({ ...current, skills: merged })
       },
 
       async saveSettings(patch) {

@@ -5,6 +5,7 @@ import { formatShortDate, today } from '../utils/dates'
 import type { SortDir, SortKey } from '../utils/jobFilters'
 import { cn } from '../utils/text'
 import { offerSearchUrl } from '../utils/url'
+import { CvButton } from './CvButton'
 import { AvailabilityBadge, ScoreBadge } from './ScoreBadge'
 import { StatusSelect } from './StatusSelect'
 
@@ -97,9 +98,12 @@ export function JobTable({ jobs, companies, sortKey, sortDir, onSort }: Props) {
               <td className="px-3 py-2.5"><FollowUpLabel date={j.application.followUpDate} /></td>
               <td className="max-w-[200px] truncate px-3 py-2.5 text-muted-foreground" title={j.notes}>{j.notes || '—'}</td>
               <td className="px-3 py-2.5 text-right">
-                <button className="btn-secondary btn-sm" onClick={() => analyzeJob(j.id)} title="Générer le prompt d'analyse">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden /> Analyser
-                </button>
+                <div className="flex justify-end gap-1.5">
+                  <CvButton job={j} />
+                  <button className="btn-secondary btn-sm" onClick={() => analyzeJob(j.id)} title="Générer le prompt d'analyse">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden /> Analyser
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

@@ -3,6 +3,7 @@ import { useUi } from '../hooks/useUi'
 import type { JobOffer } from '../types'
 import { formatShortDate } from '../utils/dates'
 import { offerSearchUrl } from '../utils/url'
+import { CvButton } from './CvButton'
 import { AvailabilityBadge, ScoreBadge } from './ScoreBadge'
 import { StatusSelect } from './StatusSelect'
 
@@ -46,6 +47,7 @@ export function JobCard({ job, companyName }: Props) {
             {job.url ? <ExternalLink className="h-3.5 w-3.5" aria-hidden /> : <Search className="h-3.5 w-3.5" aria-hidden />}
             {job.url ? 'Voir' : 'Chercher'}
           </a>
+          <CvButton job={job} />
           <button className="btn-secondary btn-sm" onClick={() => analyzeJob(job.id)}><Sparkles className="h-3.5 w-3.5" aria-hidden /> Analyser</button>
         </div>
       </div>

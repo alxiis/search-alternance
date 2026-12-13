@@ -8,7 +8,9 @@ import { buildAnalyzeJobPrompt } from '../prompts/analyzeJob'
 import { buildFindCompanyJobsPrompt } from '../prompts/findCompanyJobs'
 import { buildFindContactsPrompt } from '../prompts/findContacts'
 import { buildVerifyJobPrompt } from '../prompts/verifyJob'
-import type { PromptResult } from '../types'
+import { buildTailorCvPrompt } from '../prompts/tailorCv'
+import type { AtsReport } from '../utils/ats'
+import type { PromptResult, TailoredCv } from '../types'
 import { useStore } from './useStore'
 
 interface UiApi {
@@ -18,6 +20,8 @@ interface UiApi {
   showPrompt: (result: PromptResult) => void
   analyzeJob: (jobId: string) => void
   verifyJob: (jobId: string) => void
+  /** Prompt de CV adapté à une offre ; avec `previous`, prompt d'amélioration de ce CV. */
+  tailorCv: (jobId: string, previous?: { cv: TailoredCv; report: AtsReport }) => void
   writeLetter: (jobId: string) => void
   searchCompanyJobs: (companyId: string) => void
   /** Prompt de recherche d'interlocuteurs dans une entreprise. */
@@ -64,6 +68,17 @@ export function UiProvider({ children }: { children: ReactNode }) {
           jobId: id,
         })
       },
+      tailorCv(id, previous) {
+        const job = data.jobs.find((j) => j.id === id)
+        if (!job) return
+        const company = data.companies.find((c) => c.id === job.companyId)
+        setPrompt({
+          kind: 'tailorCv',
+          title: `${previous ? 'Améliorer le CV' : 'CV adapté'} — ${job.title || company?.name || 'offre'}`,
+          text: buildTailorCvPrompt(data.profile, job, company, previous),
+          jobId: id,
+        })
+      },
       writeLetter: setLetterJobId,
       searchCompanyJobs(companyId) {
         const company = data.companies.find((c) => c.id === companyId)
@@ -107,6 +122,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           onAnalyze={() => api.analyzeJob(jobId)}
           onLetter={() => setLetterJobId(jobId)}
           onVerify={() => api.verifyJob(jobId)}
+          onCv={(previous) => api.tailorCv(jobId, previous)}
           onImport={() => setImportTarget({ jobId })}
         />
       )}

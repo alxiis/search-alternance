@@ -2,7 +2,7 @@ import type { Company, JobOffer } from '../types'
 import { emptyCompany, emptyJob } from '../lib/factories'
 import { companyKey, findCompanyByName, findDuplicateJob, type DuplicateReason } from '../utils/dedupe'
 import { nowIso, today } from '../utils/dates'
-import { unique } from '../utils/text'
+import { normalizeText, unique } from '../utils/text'
 import { mergeContacts } from '../utils/contacts'
 import type { ParsedPayload, RawCompany, RawJob } from './claudeParser'
 
@@ -71,6 +71,7 @@ const blankJob = (companyName: string, patch: Partial<RawJob>): RawJob => ({
   availability: '',
   analysis: null,
   coverLetters: null,
+  cv: null,
   ...patch,
 })
 
@@ -92,12 +93,13 @@ export function buildImportPlan(payload: ParsedPayload, ctx: ImportContext): Imp
   })
 
   const jobs = [...payload.jobs]
-  if ((payload.loneAnalysis || payload.loneLetters) && ctx.targetJobId) {
-    jobs.push(blankJob('', { analysis: payload.loneAnalysis, coverLetters: payload.loneLetters }))
+  const hasLone = Boolean(payload.loneAnalysis || payload.loneLetters || payload.loneCv)
+  if (hasLone && ctx.targetJobId) {
+    jobs.push(blankJob('', { analysis: payload.loneAnalysis, coverLetters: payload.loneLetters, cv: payload.loneCv }))
   }
   const loneIndex = jobs.length - 1
   const target = ctx.targetJobId ? ctx.jobs.find((j) => j.id === ctx.targetJobId) : undefined
-  const targetIndex = payload.primaryJobIndex ?? (payload.loneAnalysis || payload.loneLetters ? loneIndex : null)
+  const targetIndex = payload.primaryJobIndex ?? (hasLone ? loneIndex : null)
 
   jobs.forEach((raw, i) => {
     const forced = target && i === targetIndex ? target : null
@@ -168,6 +170,18 @@ function mergeJob(base: JobOffer, raw: RawJob, companyId: string | null): JobOff
     analysis,
     compatibilityScore: score,
     coverLetters: raw.coverLetters ?? base.coverLetters,
+    // Un nouveau CV remplace l'ancien ; son numéro de version suit celui du précédent.
+    // Les mots-clés de l'offre déjà connus (dont ceux ajoutés à la main) sont conservés même si Claude les omet.
+    cv: raw.cv
+      ? {
+          ...raw.cv,
+          keywords: [
+            ...raw.cv.keywords,
+            ...(base.cv?.keywords ?? []).filter((k) => !raw.cv?.keywords.some((n) => normalizeText(n.term) === normalizeText(k.term))),
+          ],
+          revision: (base.cv?.revision ?? 0) + 1,
+        }
+      : base.cv,
     status: base.status === 'to_analyze' && analysed ? 'to_apply' : base.status,
     lastActionAt: today(),
     updatedAt: nowIso(),

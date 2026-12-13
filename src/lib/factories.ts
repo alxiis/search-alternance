@@ -1,5 +1,5 @@
 import { DEFAULT_CLAUDE_URL } from '../data/constants'
-import type { Application, AppSettings, ClaudeAnalysis, Company, Contact, JobOffer, Profile, SearchCriteria } from '../types'
+import type { Application, AppSettings, ClaudeAnalysis, Company, Contact, JobOffer, Profile, SearchCriteria, TailoredCv } from '../types'
 import { nowIso, today } from '../utils/dates'
 import { uid } from '../utils/id'
 
@@ -7,6 +7,8 @@ export function emptyProfile(): Profile {
   return {
     firstName: '',
     lastName: '',
+    email: '',
+    phone: '',
     education: '',
     studyLevel: '',
     city: '',
@@ -91,6 +93,25 @@ export function emptyContact(name = ''): Contact {
   return { id: uid(), name, role: '', email: '', phone: '', linkedin: '', source: '', notes: '', history: [], createdAt: nowIso() }
 }
 
+export function emptyCv(): TailoredCv {
+  return {
+    headline: '',
+    summary: '',
+    skills: [],
+    experiences: [],
+    projects: [],
+    education: [],
+    certifications: [],
+    languages: [],
+    interests: [],
+    keywords: [],
+    changes: [],
+    toConfirm: [],
+    revision: 1,
+    generatedAt: nowIso(),
+  }
+}
+
 export function emptyApplication(): Application {
   return {
     appliedAt: null,
@@ -149,6 +170,7 @@ export function emptyJob(url = ''): JobOffer {
     compatibilityScore: null,
     analysis: null,
     coverLetters: null,
+    cv: null,
     application: emptyApplication(),
     lastActionAt: today(),
     createdAt: now,
