@@ -5,6 +5,7 @@ import type {
 } from '../types'
 import { emptyCompany, emptyJob, emptyProfile, emptySettings } from '../lib/factories'
 import { loadAll, storage } from '../services/storage'
+import { createReloader, openTabChannel } from '../services/tabSync'
 import { applyImportPlan, type ImportItem, type ImportResult } from '../services/claudeImport'
 import { addDays, nowIso, today } from '../utils/dates'
 import { mergeContacts, type ContactInput } from '../utils/contacts'
@@ -46,6 +47,8 @@ export interface Store {
   addProfileSkills: (skills: string[]) => Promise<void>
   saveSettings: (patch: Partial<AppSettings>) => Promise<void>
   saveCriteria: (c: SearchCriteria) => Promise<void>
+  /** Comme `saveCriteria`, mais sans effet si la recherche a été supprimée entre-temps. */
+  updateCriteria: (c: SearchCriteria) => Promise<void>
   deleteCriteria: (id: string) => Promise<void>
   addJob: (input: NewJobInput) => Promise<AddJobResult>
   updateJob: (id: string, patch: Partial<JobOffer>, companyName?: string) => Promise<void>
@@ -86,6 +89,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const dataRef = useRef<AppData>(data)
+  const channel = useRef<BroadcastChannel | null>(null)
+  const reloader = useMemo(
+    () =>
+      createReloader({
+        load: loadAll,
+        apply: (loaded) => {
+          dataRef.current = loaded
+          setData(loaded)
+        },
+      }),
+    [],
+  )
 
   useEffect(() => {
     loadAll()
@@ -98,6 +113,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void navigator.storage?.persist?.()
   }, [])
 
+  // Une modification faite dans un autre onglet (offre capturée, par exemple) est reprise ici aussitôt.
+  useEffect(() => {
+    const opened = openTabChannel()
+    if (!opened) return
+    channel.current = opened
+    opened.onmessage = () => reloader.request()
+    return () => {
+      channel.current = null
+      opened.close()
+    }
+  }, [reloader])
+
   const store = useMemo<Store>(() => {
     const commit = (updater: (d: AppData) => AppData): AppData => {
       const next = updater(dataRef.current)
@@ -109,7 +136,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     /** Exécute une écriture IndexedDB ; en cas d'échec, prévient l'utilisateur et relance l'erreur. */
     const persist = async (write: () => Promise<unknown>): Promise<void> => {
       try {
-        await write()
+        await reloader.track(write)
+        channel.current?.postMessage('changed')
       } catch (e) {
         notify(`Sauvegarde locale impossible : ${e instanceof Error ? e.message : 'erreur inconnue'}`, 'error')
         throw e
@@ -177,6 +205,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         commit((d) => ({ ...d, criteria: upsert(d.criteria, criteria) }))
         await persist(() => storage.saveCriteria(criteria))
         if (isFirst || !dataRef.current.settings.activeCriteriaId) await store.saveSettings({ activeCriteriaId: criteria.id })
+      },
+
+      async updateCriteria(c) {
+        if (dataRef.current.criteria.some((x) => x.id === c.id)) await store.saveCriteria(c)
       },
 
       async deleteCriteria(id) {
@@ -376,7 +408,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
     }
     // Les actions lisent toujours l'état courant via dataRef : le store est créé une seule fois.
-  }, [notify])
+  }, [notify, reloader])
 
   const value = useMemo(() => ({ ...store, ready, loadError, data }), [store, ready, loadError, data])
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

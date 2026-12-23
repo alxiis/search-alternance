@@ -1,9 +1,12 @@
 import { SIZE_LABELS } from '../data/sectors'
+import type { Place } from '../types'
+import { looksLikeSchool } from '../utils/schools'
+import { normalizeText } from '../utils/text'
 
 /**
- * Accès aux deux API publiques de l'État utilisées par la prospection. Ce sont les seuls appels réseau de l'application :
- * ils partent uniquement quand l'utilisateur lance une recherche, et n'envoient que ses critères (ville, secteur, taille).
- * - API Géo (geo.api.gouv.fr) : retrouver une commune, son code INSEE et son centre.
+ * Accès aux deux API publiques de l'État utilisées par la prospection et par les liens vers les sites d'emploi.
+ * Les appels partent uniquement quand l'utilisateur clique, et n'envoient que ses critères (ville, secteur, taille).
+ * - API Géo (geo.api.gouv.fr) : retrouver une commune, son code INSEE et son centre ; lister les communes d'un rayon.
  * - API Recherche d'entreprises (recherche-entreprises.api.gouv.fr) : registre officiel, sans clé d'accès.
  */
 const GEO_URL = 'https://geo.api.gouv.fr/communes'
@@ -41,14 +44,16 @@ export interface DirectoryCompany {
   lat: number | null
   lon: number | null
   leaders: DirectoryLeader[]
-  isTrainingOrganization: boolean
+  /** École ou organisme de formation, d'après son activité principale ou son nom. */
+  isSchool: boolean
 }
 
 export interface DirectoryQuery {
   naf: string[]
   /** Texte libre : nom d'entreprise ou mot-clé. */
   text: string
-  zone: { kind: 'commune'; code: string } | { kind: 'department'; code: string }
+  /** Communes (codes INSEE) : une seule, ou toutes celles d'un rayon (`communesWithin`). */
+  zone: { kind: 'communes'; codes: string[] } | { kind: 'department'; code: string }
   sizeCodes: string[]
   page: number
 }
@@ -85,13 +90,25 @@ async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   return response.json()
 }
 
-/** Communes dont le nom commence comme `name`, les plus peuplées d'abord. */
-export async function searchCommunes(name: string, signal?: AbortSignal): Promise<Commune[]> {
-  const q = name.trim()
-  if (q.length < 2) return []
-  const url = `${GEO_URL}?nom=${encodeURIComponent(q)}&fields=code,nom,centre,codeDepartement,codesPostaux&boost=population&limit=6`
-  const data = await getJson(url, signal)
+/** « Colomiers 31770 », « Saint-Denis (93) », « Toulouse, France » : le nom, et ce qui le précise. */
+function parseCity(value: string): { name: string; postalCode: string; department: string } {
+  return {
+    name: value.replace(/[,(].*$/, '').replace(/\b(\d{5}|\d{2,3}|2[ab])\b/gi, ' ').replace(/\s+/g, ' ').trim(),
+    postalCode: /\b\d{5}\b/.exec(value)?.[0] ?? '',
+    department: /\b(\d{2,3}|2[ab])\b/i.exec(value)?.[0].toUpperCase() ?? '',
+  }
+}
+
+/** Communes dont le nom commence comme la ville saisie : le nom exact d'abord, puis les plus peuplées. */
+export async function searchCommunes(city: string, signal?: AbortSignal): Promise<Commune[]> {
+  const { name, postalCode, department } = parseCity(city)
+  if (name.length < 2) return []
+  const params = new URLSearchParams({ nom: name, fields: 'code,nom,centre,codeDepartement,codesPostaux', boost: 'population', limit: '6' })
+  if (postalCode) params.set('codePostal', postalCode)
+  else if (department) params.set('codeDepartement', department)
+  const data = await getJson(`${GEO_URL}?${params.toString()}`, signal)
   if (!Array.isArray(data)) return []
+  const exact = (c: Commune) => Number(normalizeText(c.name) === normalizeText(name))
   return data.filter(isObj).map((c) => {
     const coordinates = isObj(c.centre) && Array.isArray(c.centre.coordinates) ? c.centre.coordinates : []
     return {
@@ -102,7 +119,55 @@ export async function searchCommunes(name: string, signal?: AbortSignal): Promis
       lon: num(coordinates[0]),
       lat: num(coordinates[1]),
     }
-  }).filter((c) => c.code && c.name)
+  }).filter((c) => c.code && c.name).sort((a, b) => exact(b) - exact(a))
+}
+
+/** Commune correspondant à la ville saisie, prête à être mémorisée dans les réglages ; null si elle est introuvable. */
+export async function resolvePlace(city: string): Promise<Place | null> {
+  const found = (await searchCommunes(city)).find((c) => c.lat !== null && c.lon !== null)
+  if (!found || found.lat === null || found.lon === null) return null
+  return {
+    query: normalizeText(city), code: found.code, name: found.name, department: found.department,
+    postalCode: found.postalCodes[0] ?? '', lat: found.lat, lon: found.lon,
+  }
+}
+
+/** Au-delà, la liste des communes ne tient plus dans une adresse que le registre accepte. */
+export const MAX_RADIUS_KM = 50
+
+let communeCenters: Promise<Array<{ code: string; lat: number; lon: number }>> | null = null
+
+/** Centre de toutes les communes de France (environ 0,9 Mo compressé), téléchargé une fois par visite. */
+function loadCommuneCenters(): Promise<Array<{ code: string; lat: number; lon: number }>> {
+  communeCenters ??= getJson(`${GEO_URL}?fields=code,centre&format=json`)
+    .then((data) =>
+      (Array.isArray(data) ? data : []).filter(isObj).flatMap((c) => {
+        const [lon, lat] = isObj(c.centre) && Array.isArray(c.centre.coordinates) ? c.centre.coordinates.map(num) : []
+        return typeof lat === 'number' && typeof lon === 'number' ? [{ code: str(c.code), lat, lon }] : []
+      }),
+    )
+    .catch((e: unknown) => {
+      communeCenters = null
+      throw e
+    })
+  return communeCenters
+}
+
+/**
+ * Codes des communes dont le centre est à moins de `km` kilomètres, tous départements confondus.
+ * Le registre a sa propre recherche par rayon, mais elle ignore le filtre de taille : on lui passe donc la liste.
+ */
+export async function communesWithin(center: { lat: number; lon: number }, km: number): Promise<string[]> {
+  return (await loadCommuneCenters()).filter((c) => distanceKm(center, c) <= km).map((c) => c.code)
+}
+
+const range = (first: number, last: number): string[] => Array.from({ length: last - first + 1 }, (_, i) => String(first + i))
+
+/** Le registre ne connaît Paris, Lyon et Marseille que par arrondissement : leur code de commune ne renvoie rien. */
+const DISTRICTS: Record<string, string[]> = {
+  '75056': range(75101, 75120),
+  '69123': range(69381, 69389),
+  '13055': range(13201, 13216),
 }
 
 const titleCase = (s: string): string => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_m, sep: string, letter: string) => sep + letter.toUpperCase())
@@ -130,12 +195,12 @@ function toCompany(raw: Obj): DirectoryCompany | null {
   const seat = isObj(raw.siege) ? raw.siege : {}
   const matches = Array.isArray(raw.matching_etablissements) ? raw.matching_etablissements.filter(isObj) : []
   const place = matches[0] ?? seat
-  const complements = isObj(raw.complements) ? raw.complements : {}
+  const naf = str(raw.activite_principale)
   const sizeCode = str(raw.tranche_effectif_salarie)
   return {
     siren,
     name: titleCase(name),
-    naf: str(raw.activite_principale),
+    naf,
     sizeCode,
     size: SIZE_LABELS[sizeCode] ?? '',
     city: titleCase(str(place.libelle_commune)),
@@ -145,7 +210,8 @@ function toCompany(raw: Obj): DirectoryCompany | null {
     lat: num(place.latitude),
     lon: num(place.longitude),
     leaders: leadersOf(raw.dirigeants),
-    isTrainingOrganization: complements.est_organisme_formation === true,
+    // Pas l'indicateur « organisme de formation » du registre : Orange ou BNP Paribas l'ont aussi, pour leurs formations internes.
+    isSchool: naf.startsWith('85.') || looksLikeSchool(name),
   }
 }
 
@@ -158,7 +224,8 @@ export async function searchDirectory(query: DirectoryQuery, signal?: AbortSigna
   if (query.text.trim()) params.set('q', query.text.trim())
   if (query.naf.length) params.set('activite_principale', query.naf.join(','))
   if (query.sizeCodes.length) params.set('tranche_effectif_salarie', query.sizeCodes.join(','))
-  params.set(query.zone.kind === 'commune' ? 'code_commune' : 'departement', query.zone.code)
+  if (query.zone.kind === 'department') params.set('departement', query.zone.code)
+  else params.set('code_commune', query.zone.codes.flatMap((c) => DISTRICTS[c] ?? [c]).join(','))
 
   const data = await getJson(`${COMPANIES_URL}?${params.toString()}`, signal)
   if (!isObj(data)) throw new Error('Réponse inattendue du registre des entreprises.')

@@ -47,7 +47,7 @@ Présente d'abord un court résumé lisible, puis termine par le JSON strict sui
 export function buildSearchCompaniesPrompt(profile: Profile, criteria: SearchCriteria | undefined, options: SearchPromptOptions = {}): string {
   return buildPrompt(SEARCH_COMPANIES_TEMPLATE, {
     today: todayText(),
-    profile: profileToText(profile),
+    profile: profileToText(profile, { criteria }),
     criteria: criteriaToText(criteria),
     focus: focusSection(options.focus),
     known: knownSection(options.known, 'companies'),

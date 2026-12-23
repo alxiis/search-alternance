@@ -2,6 +2,7 @@ import { ALL_STATUSES } from '../data/constants'
 import type { Company, JobOffer, JobStatus } from '../types'
 import { effectiveAvailability } from './availability'
 import { normalizeText } from './text'
+import { matchTexts } from './textSearch'
 import { today } from './dates'
 import { hostOf } from './url'
 
@@ -27,24 +28,22 @@ export function hasActiveFilters(f: JobFilters): boolean {
 
 export function filterJobs(jobs: JobOffer[], companies: Company[], f: JobFilters): JobOffer[] {
   const names = new Map(companies.map((c) => [c.id, c.name]))
-  const q = normalizeText(f.query)
   const now = today()
-  return jobs.filter((j) => {
+  const matches = matchTexts(f.query, jobs.map((j) =>
+    [
+      names.get(j.companyId ?? '') ?? '', j.title, j.location, j.contractType, j.notes, j.description, j.salary,
+      j.startDate, j.duration, j.rhythm, j.studyLevel, j.source, hostOf(j.url),
+      ...j.skills, ...j.requirements, ...j.matchReasons,
+    ].join(' '),
+  ))
+  return jobs.filter((j, i) => {
     if (f.status && j.status !== f.status) return false
     if (f.contractType && j.contractType !== f.contractType) return false
     if (f.companyId && j.companyId !== f.companyId) return false
     if (f.minScore && (j.compatibilityScore ?? -1) < f.minScore) return false
     if (f.followUpDue && !(j.application.followUpDate && j.application.followUpDate <= now)) return false
     if (f.hideExpired && ['expired', 'doubtful'].includes(effectiveAvailability(j))) return false
-    if (!q) return true
-    const haystack = normalizeText(
-      [
-        names.get(j.companyId ?? '') ?? '', j.title, j.location, j.contractType, j.notes, j.description, j.salary,
-        j.startDate, j.duration, j.rhythm, j.studyLevel, j.source, hostOf(j.url),
-        ...j.skills, ...j.requirements, ...j.matchReasons,
-      ].join(' '),
-    )
-    return q.split(' ').every((word) => haystack.includes(word))
+    return matches[i] ?? false
   })
 }
 

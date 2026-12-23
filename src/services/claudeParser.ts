@@ -1,7 +1,7 @@
 import type { ClaudeAnalysis, CoverLetters, CvKeyword, JobAvailability, TailoredCv } from '../types'
 import { emptyAnalysis, emptyCv } from '../lib/factories'
 import { coerceIsoDate, nowIso } from '../utils/dates'
-import { normalizeContractType, normalizeText, unique } from '../utils/text'
+import { normalizeContractType, normalizeText, termKey, unique } from '../utils/text'
 import { toSafeHttpUrl } from '../utils/url'
 import { isEmail, type ContactInput } from '../utils/contacts'
 
@@ -245,7 +245,7 @@ function cvKeywords(raw: unknown): CvKeyword[] {
   const keywords: CvKeyword[] = []
   for (const k of raw) {
     const term = isObj(k) ? str(k.term ?? k.keyword ?? k.name) : str(k)
-    if (!term || keywords.some((x) => normalizeText(x.term) === normalizeText(term))) continue
+    if (!term || keywords.some((x) => termKey(x.term) === termKey(term))) continue
     const importance = isObj(k) && /prefer|apprec|bonus|plus|souhait|nice|option/i.test(str(k.importance)) ? 'preferred' : 'required'
     keywords.push({ term, variants: isObj(k) ? lines(k.variants ?? k.synonyms) : [], importance })
   }

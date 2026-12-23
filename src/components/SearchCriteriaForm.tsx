@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { CONTRACT_TYPES, REMOTE_LABELS, STUDY_LEVELS } from '../data/constants'
+import { suggestTitles } from '../data/titleFamilies'
 import { useAutosave } from '../hooks/useAutosave'
+import { useDraft } from '../hooks/useDraft'
 import { useStore } from '../hooks/useStore'
 import type { RemoteMode, SearchCriteria } from '../types'
 import { SaveIndicator } from './SaveIndicator'
@@ -8,10 +10,10 @@ import { NumberField, SelectField, TagInput, TextField } from './fields'
 
 /** À remonter avec `key={criteria.id}` pour changer de recherche. */
 export function SearchCriteriaForm({ criteria }: { criteria: SearchCriteria }) {
-  const { saveCriteria } = useStore()
-  const [c, setC] = useState<SearchCriteria>(criteria)
-  const saveState = useAutosave(c, saveCriteria)
-  const set = <K extends keyof SearchCriteria>(key: K, value: SearchCriteria[K]) => setC((cur) => ({ ...cur, [key]: value }))
+  const { updateCriteria } = useStore()
+  const [c, set] = useDraft(criteria)
+  const saveState = useAutosave(c, updateCriteria, criteria)
+  const suggestions = suggestTitles(c.jobTitle, c.otherTitles)
 
   return (
     <div className="space-y-4">
@@ -20,10 +22,23 @@ export function SearchCriteriaForm({ criteria }: { criteria: SearchCriteria }) {
         <div className="sm:col-span-2"><TextField label="Nom de cette recherche" value={c.name} onChange={(v) => set('name', v)} placeholder="Ex. : Alternance développeur web Toulouse" /></div>
         <TextField label="Métier recherché" value={c.jobTitle} onChange={(v) => set('jobTitle', v)} placeholder="Ex. : Développeur web" />
         <SelectField label="Type de contrat" value={c.contractType} onChange={(v) => set('contractType', v)} options={CONTRACT_TYPES} />
-        <div className="sm:col-span-2"><TagInput label="Mots-clés" value={c.keywords} onChange={(v) => set('keywords', v)} hint="Intitulés voisins, spécialités, technologies. Entrée ou virgule pour ajouter." /></div>
+        <div className="sm:col-span-2">
+          <TagInput label="Autres intitulés à chercher" value={c.otherTitles} onChange={(v) => set('otherTitles', v)} hint="La même alternance paraît sous des noms différents : chacun sera cherché, par Claude et sur les sites d'emploi." />
+          {suggestions.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Suggestions :</span>
+              {suggestions.map((t) => (
+                <button key={t} type="button" className="btn-secondary btn-sm" onClick={() => set('otherTitles', [...c.otherTitles, t])}>
+                  <Plus className="h-3 w-3" aria-hidden /> {t}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="sm:col-span-2"><TagInput label="Mots-clés" value={c.keywords} onChange={(v) => set('keywords', v)} hint="Spécialités, technologies, sujets (SOC, IAM, supervision…). Entrée ou virgule pour ajouter." /></div>
         <div className="sm:col-span-2"><TagInput label="Secteurs visés" value={c.sectors} onChange={(v) => set('sectors', v)} placeholder="Ex. : Aéronautique, e-commerce, santé" /></div>
         <TextField label="Ville" value={c.city} onChange={(v) => set('city', v)} />
-        <NumberField label="Rayon (km)" value={c.radiusKm} onChange={(v) => set('radiusKm', v)} />
+        <NumberField label="Rayon (km)" value={c.radiusKm} onChange={(v) => set('radiusKm', v)} hint="Remplace le rayon de mobilité de votre profil dans les recherches. 0 = celui du profil." />
         <TagInput label="Régions" value={c.regions} onChange={(v) => set('regions', v)} placeholder="Ex. : Occitanie" />
         <SelectField
           label="Télétravail"

@@ -10,7 +10,7 @@ import { applySpellFix, checkCvSpelling, shiftIssues, type SpellIssue } from '..
 import type { Company, CvKeyword, JobOffer, TailoredCv } from '../types'
 import { ATS_TARGET, computeAts, type AtsReport } from '../utils/ats'
 import { formatDate } from '../utils/dates'
-import { cn, normalizeText } from '../utils/text'
+import { cn, termKey } from '../utils/text'
 import { ConfirmDialog } from './ConfirmDialog'
 import { CvDocument } from './CvDocument'
 import { CvEditor } from './CvEditor'
@@ -175,7 +175,7 @@ export function CvTab({ job, company, onPrompt, onImport }: Props) {
   const cv = job.cv
   const contact = cvContact(profile)
   const report = useMemo(() => (cv ? computeAts(cv, job, profile) : null), [cv, job, profile])
-  const knownSkills = useMemo(() => new Set([...profile.skills, ...profile.technologies].map(normalizeText)), [profile.skills, profile.technologies])
+  const knownSkills = useMemo(() => new Set([...profile.skills, ...profile.technologies].map(termKey)), [profile.skills, profile.technologies])
 
   const save = async (next: TailoredCv) => {
     try {
@@ -261,7 +261,7 @@ export function CvTab({ job, company, onPrompt, onImport }: Props) {
 
   const below = report.score !== null && report.score < ATS_TARGET
   const missingRequired = report.keywords.filter((k) => !k.found && k.importance === 'required')
-  const unconfirmed = missingRequired.filter((k) => !knownSkills.has(normalizeText(k.term)))
+  const unconfirmed = missingRequired.filter((k) => !knownSkills.has(termKey(k.term)))
 
   return (
     <div className="space-y-4">
@@ -295,10 +295,10 @@ export function CvTab({ job, company, onPrompt, onImport }: Props) {
 
       <AtsPanel
         report={report}
-        confirmed={(term) => knownSkills.has(normalizeText(term))}
+        confirmed={(term) => knownSkills.has(termKey(term))}
         onConfirm={confirmSkill}
         onAddKeyword={(k) => {
-          if (cv.keywords.some((x) => normalizeText(x.term) === normalizeText(k.term))) return notify('Ce mot-clé est déjà pris en compte.', 'info')
+          if (cv.keywords.some((x) => termKey(x.term) === termKey(k.term))) return notify('Ce mot-clé est déjà pris en compte.', 'info')
           void save({ ...cv, keywords: [...cv.keywords, k] })
         }}
       />

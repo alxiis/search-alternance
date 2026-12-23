@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BookmarkletInstall } from '../components/BookmarkletInstall'
 import { EmptyState } from '../components/EmptyState'
+import { SCHOOL_WARNING } from '../components/SchoolBadge'
 import { TONE_BADGE } from '../data/tones'
 import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
@@ -11,6 +12,7 @@ import { parseCapture } from '../services/capture'
 import { buildImportPlan } from '../services/claudeImport'
 import { formatDate, today } from '../utils/dates'
 import { DUPLICATE_REASON_LABEL } from '../utils/dedupe'
+import { looksLikeSchool } from '../utils/schools'
 import { cn } from '../utils/text'
 import { hostOf } from '../utils/url'
 
@@ -122,6 +124,11 @@ export function CapturePage() {
         {expired && (
           <p className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> La date limite annoncée par cette offre est dépassée.
+          </p>
+        )}
+        {looksLikeSchool(job.companyName) && (
+          <p className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {SCHOOL_WARNING}
           </p>
         )}
         {!capture.structured && (

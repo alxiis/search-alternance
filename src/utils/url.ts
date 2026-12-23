@@ -18,10 +18,25 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
+/** LinkedIn et Indeed donnent à une même offre des adresses très différentes : seul son identifiant compte. */
+function jobBoardKey(u: URL): string {
+  if (/(^|\.)linkedin\.com$/i.test(u.hostname)) {
+    const id = /\/jobs\/view\/(?:[^/]*-)?(\d{6,})/.exec(u.pathname)?.[1] ?? u.searchParams.get('currentJobId')
+    if (id) return `linkedin.com/jobs/view/${id}`
+  }
+  if (/(^|\.)indeed\.[a-z.]+$/i.test(u.hostname)) {
+    const id = u.searchParams.get('jk') ?? u.searchParams.get('vjk')
+    if (id) return `${u.hostname.toLowerCase()}/viewjob?jk=${id}`
+  }
+  return ''
+}
+
 /** URL sans paramètres de suivi, fragment, "www." ni slash final. */
 export function cleanUrl(value: string): string {
   try {
     const u = new URL(value.trim())
+    const boardKey = jobBoardKey(u)
+    if (boardKey) return boardKey
     for (const key of [...u.searchParams.keys()]) {
       if (TRACKING_PARAMS.test(key)) u.searchParams.delete(key)
     }

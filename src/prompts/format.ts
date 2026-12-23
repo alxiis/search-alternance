@@ -1,6 +1,7 @@
 import { CHANNEL_LABELS, CLOSED_STATUSES, REMOTE_LABELS } from '../data/constants'
 import type { Company, Contact, JobOffer, Profile, SearchCriteria } from '../types'
 import { formatDate, today } from '../utils/dates'
+import { removeContactDetails } from '../utils/privacy'
 
 function line(label: string, value: string | number | null | undefined): string {
   const v = typeof value === 'number' ? String(value) : (value ?? '').trim()
@@ -26,17 +27,20 @@ function experienceText(years: number, months: number): string {
 }
 
 /**
+ * Les textes libres (CV, expériences, projets, lettre…) sont débarrassés des coordonnées qu'ils contiendraient.
  * `includeLetter` : la lettre de base ne sert qu'aux prompts qui rédigent (analyse, lettre).
  * L'inclure dans une recherche allonge le prompt sans rien apporter.
+ * `criteria` : les critères joints au même prompt. Leur rayon l'emporte : deux rayons différents se contrediraient.
  */
-export function profileToText(p: Profile, { includeLetter = false }: { includeLetter?: boolean } = {}): string {
+export function profileToText(p: Profile, { includeLetter = false, criteria }: { includeLetter?: boolean; criteria?: SearchCriteria } = {}): string {
+  const free = (text: string) => removeContactDetails(text, p).trim()
   const text = block(
     line('Nom', `${p.firstName} ${p.lastName}`),
     line('Formation', p.education),
     line('École', p.school),
     line("Niveau d'études", p.studyLevel),
     line('Ville', p.city),
-    line('Rayon de mobilité', p.mobilityRadiusKm ? `${p.mobilityRadiusKm} km` : ''),
+    line('Rayon de mobilité', p.mobilityRadiusKm && !criteria?.radiusKm ? `${p.mobilityRadiusKm} km` : ''),
     line('Recherche principale', p.mainSearch),
     line('Type de contrat', p.contractType),
     line('Disponibilité', p.availability),
@@ -48,13 +52,13 @@ export function profileToText(p: Profile, { includeLetter = false }: { includeLe
     line('LinkedIn', p.linkedin),
     line('GitHub', p.github),
     line('Portfolio', p.portfolio),
-    line('Informations complémentaires', p.extraInfo),
+    line('Informations complémentaires', free(p.extraInfo)),
   )
   const sections = text ? [text] : []
-  if (p.experiences.trim()) sections.push(`Expériences :\n${p.experiences.trim()}`)
-  if (p.projects.trim()) sections.push(`Projets :\n${p.projects.trim()}`)
-  if (p.cvText.trim()) sections.push(`Texte de mon CV :\n${p.cvText.trim()}`)
-  if (includeLetter && p.letterText.trim()) sections.push(`Ma lettre de motivation de base (style à respecter) :\n${p.letterText.trim()}`)
+  if (p.experiences.trim()) sections.push(`Expériences :\n${free(p.experiences)}`)
+  if (p.projects.trim()) sections.push(`Projets :\n${free(p.projects)}`)
+  if (p.cvText.trim()) sections.push(`Texte de mon CV :\n${free(p.cvText)}`)
+  if (includeLetter && p.letterText.trim()) sections.push(`Ma lettre de motivation de base (style à respecter) :\n${free(p.letterText)}`)
   return sections.join('\n\n') || 'Profil non renseigné.'
 }
 
@@ -62,6 +66,7 @@ export function criteriaToText(c: SearchCriteria | undefined): string {
   if (!c) return 'Aucun critère défini : déduis-les de mon profil (recherche principale, ville, rayon de mobilité, type de contrat).'
   return block(
     line('Métier recherché', c.jobTitle),
+    line('Autres intitulés à chercher', list(c.otherTitles)),
     line('Mots-clés', list(c.keywords)),
     line('Secteurs visés', list(c.sectors)),
     line('Ville', c.city),

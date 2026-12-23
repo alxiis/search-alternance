@@ -50,7 +50,7 @@ export function buildFindCompanyJobsPrompt(
   return buildPrompt(FIND_COMPANY_JOBS_TEMPLATE, {
     today: todayText(),
     company: companyToText(company),
-    profile: profileToText(profile),
+    profile: profileToText(profile, { criteria }),
     criteria: criteriaToText(criteria),
     focus: focusSection(options.focus),
     known: ownJobs ? `## Offres de cette entreprise déjà dans mon suivi\n${ownJobs}` : '',

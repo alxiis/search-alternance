@@ -2,7 +2,7 @@ import type { Company, JobOffer } from '../types'
 import { emptyCompany, emptyJob } from '../lib/factories'
 import { companyKey, findCompanyByName, findDuplicateJob, type DuplicateReason } from '../utils/dedupe'
 import { nowIso, today } from '../utils/dates'
-import { normalizeText, unique } from '../utils/text'
+import { termKey, unique } from '../utils/text'
 import { mergeContacts } from '../utils/contacts'
 import type { ParsedPayload, RawCompany, RawJob } from './claudeParser'
 
@@ -177,7 +177,7 @@ function mergeJob(base: JobOffer, raw: RawJob, companyId: string | null): JobOff
           ...raw.cv,
           keywords: [
             ...raw.cv.keywords,
-            ...(base.cv?.keywords ?? []).filter((k) => !raw.cv?.keywords.some((n) => normalizeText(n.term) === normalizeText(k.term))),
+            ...(base.cv?.keywords ?? []).filter((k) => !raw.cv?.keywords.some((n) => termKey(n.term) === termKey(k.term))),
           ],
           revision: (base.cv?.revision ?? 0) + 1,
         }

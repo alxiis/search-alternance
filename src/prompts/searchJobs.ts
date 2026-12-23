@@ -41,7 +41,7 @@ Présente d'abord un résumé lisible (un tableau des offres, de la plus à la m
 export function buildSearchJobsPrompt(profile: Profile, criteria: SearchCriteria | undefined, options: SearchPromptOptions = {}): string {
   return buildPrompt(SEARCH_JOBS_TEMPLATE, {
     today: todayText(),
-    profile: profileToText(profile),
+    profile: profileToText(profile, { criteria }),
     criteria: criteriaToText(criteria),
     focus: focusSection(options.focus),
     known: knownSection(options.known, 'jobs'),

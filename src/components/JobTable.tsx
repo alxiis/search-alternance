@@ -6,6 +6,7 @@ import type { SortDir, SortKey } from '../utils/jobFilters'
 import { cn } from '../utils/text'
 import { offerSearchUrl } from '../utils/url'
 import { CvButton } from './CvButton'
+import { SchoolBadge } from './SchoolBadge'
 import { AvailabilityBadge, ScoreBadge } from './ScoreBadge'
 import { StatusSelect } from './StatusSelect'
 
@@ -63,7 +64,9 @@ export function JobTable({ jobs, companies, sortKey, sortDir, onSort }: Props) {
         <tbody className="divide-y divide-border">
           {jobs.map((j) => (
             <tr key={j.id} className="transition-colors hover:bg-muted/50">
-              <td className="px-3 py-2.5 font-medium text-foreground">{names.get(j.companyId ?? '') ?? <span className="text-muted-foreground">—</span>}</td>
+              <td className="px-3 py-2.5 font-medium text-foreground">{names.get(j.companyId ?? '') ?? <span className="text-muted-foreground">—</span>}
+                <SchoolBadge name={names.get(j.companyId ?? '')} className="mt-1 block w-fit" />
+              </td>
               <td className="max-w-[260px] px-3 py-2.5">
                 <button className="text-left font-medium text-accent-foreground hover:underline" onClick={() => openJob(j.id)}>
                   {j.title || 'Offre sans titre'}
