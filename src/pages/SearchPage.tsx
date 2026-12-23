@@ -1,7 +1,10 @@
-import { Building2, Briefcase, CopyPlus, ExternalLink, Globe, Import, Loader2, MapPin, ShieldCheck, Telescope, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Building2, Briefcase, CopyPlus, Globe, Import, Loader2, MapPin, ShieldCheck, Telescope, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { BoardLinks } from '../components/BoardLinks'
 import { BookmarkletInstall } from '../components/BookmarkletInstall'
+import { ChoiceChips } from '../components/ChoiceChips'
+import { EmployerSearch } from '../components/EmployerSearch'
 import { CLOSED_STATUSES, DEFAULT_CLAUDE_URL } from '../data/constants'
 import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
@@ -13,7 +16,7 @@ import { buildSearchJobsPrompt } from '../prompts/searchJobs'
 import { buildSimilarCompaniesPrompt } from '../prompts/similarCompanies'
 import { resolvePlace } from '../services/companyDirectory'
 import { jobBoardLinks } from '../utils/jobBoards'
-import { cn, normalizeText, unique } from '../utils/text'
+import { normalizeText, unique } from '../utils/text'
 import { isHttpUrl } from '../utils/url'
 
 function ToolCard({ icon: Icon, title, description, children, action, disabled, disabledHint }: {
@@ -80,6 +83,9 @@ export function SearchPage() {
   const radiusKm = activeCriteria?.radiusKm || profile.mobilityRadiusKm
   const titles = unique([what, ...(activeCriteria?.otherTitles ?? [])].map((t) => t.trim()).filter(Boolean))
   const boardTitle = titles.includes(chosenTitle) ? chosenTitle : (titles[0] ?? '')
+  const techTerms = unique(
+    [...(activeCriteria?.preferredTech ?? []), ...(activeCriteria?.requiredTech ?? []), ...(activeCriteria?.keywords ?? [])].map((t) => t.trim()).filter(Boolean),
+  )
   const place = settings.place && where.trim() && settings.place.query === normalizeText(where) ? settings.place : null
   const boards = useMemo(() => jobBoardLinks({ what: boardTitle, where, radiusKm, place }), [boardTitle, where, radiusKm, place])
 
@@ -241,21 +247,7 @@ export function SearchPage() {
               </p>
             </div>
           </div>
-          {titles.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Intitulé à chercher">
-              {titles.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={t === boardTitle}
-                  className={cn('rounded-full border px-3 py-1 text-xs font-medium', t === boardTitle ? 'border-primary bg-accent text-accent-foreground' : 'border-border text-muted-foreground hover:text-foreground')}
-                  onClick={() => setChosenTitle(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
+          {titles.length > 1 && <ChoiceChips label="Intitulé à chercher" options={titles} value={boardTitle} onChange={setChosenTitle} />}
           {where.trim() && !place && (
             <div className="mt-4 rounded-lg bg-muted p-3">
               <button type="button" className="btn-secondary btn-sm" disabled={locating} onClick={() => void locate()}>
@@ -264,17 +256,11 @@ export function SearchPage() {
               <p className="hint">À faire une fois : La bonne alternance, France Travail et l'Apec ont besoin du code de la commune. Seul le nom de la ville est envoyé à l'API Géo de l'État.</p>
             </div>
           )}
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {boards.map((b) => (
-              <li key={b.name}>
-                <a className="btn-secondary btn-sm" href={b.url} target="_blank" rel="noopener noreferrer" title={b.hint}>
-                  {b.name} <ExternalLink className="h-3 w-3" aria-hidden />
-                </a>
-              </li>
-            ))}
-          </ul>
+          <BoardLinks boards={boards} />
           <div className="mt-4"><BookmarkletInstall /></div>
         </section>
+
+        <EmployerSearch terms={techTerms} where={where} radiusKm={radiusKm} place={place} />
       </div>
     </div>
   )

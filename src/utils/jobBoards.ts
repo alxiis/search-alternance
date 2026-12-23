@@ -116,3 +116,39 @@ export function jobBoardLinks({ what, where, radiusKm = 0, place = null }: JobBo
     },
   ]
 }
+
+/**
+ * Liens pour repérer des employeurs par leurs technologies : mêmes sites, sans le filtre alternance. Une entreprise qui
+ * recrute un ingénieur Zabbix utilise Zabbix : c'est une piste de candidature spontanée, même sans alternance publiée.
+ * LinkedIn est écarté : hors connexion, il ignore le mot cherché (constaté en décembre 2026).
+ */
+export function employerLinks({ what, where, radiusKm = 0, place = null }: JobBoardQuery): JobBoardLink[] {
+  const term = what.trim()
+  const city = where.trim()
+  const km = city ? radiusKm : 0
+  return [
+    {
+      name: 'Apec',
+      url: withParams('https://www.apec.fr/candidat/recherche-emploi.html/emploi', { motsCles: term, lieux: place ? apecDepartment(place.department) : '' }),
+      hint: "Postes d'ingénieurs et de cadres, dans tout le département.",
+    },
+    {
+      name: 'HelloWork',
+      url: withParams('https://www.hellowork.com/fr-fr/emploi/recherche.html', { k: term, l: city, ray: km || '' }),
+      hint: "Offres de PME et d'ESN en région. Mêle des résultats proches : vérifiez que l'annonce cite la technologie.",
+    },
+    {
+      name: 'Indeed',
+      url: withParams('https://fr.indeed.com/jobs', { q: term, l: city, radius: stepUp(km, INDEED_RADIUS) }),
+      hint: "Agrégateur très large. Mêle des résultats proches : vérifiez que l'annonce cite la technologie.",
+    },
+    {
+      name: 'France Travail',
+      url: withParams('https://candidat.francetravail.fr/offres/recherche', {
+        motsCles: term,
+        ...(place && { lieux: place.code, rayon: stepUp(km, FRANCE_TRAVAIL_RADIUS) }),
+      }),
+      hint: 'Peu de résultats, mais plus ciblés sur le mot cherché.',
+    },
+  ]
+}
