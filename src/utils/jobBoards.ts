@@ -1,6 +1,9 @@
+import type { Place } from '../types'
+
 /**
  * Liens de recherche vers les principaux sites d'offres d'alternance, pré-remplis quand le site le permet.
  * Aucun appel réseau : l'application construit seulement une adresse, que l'utilisateur ouvre lui-même dans un onglet.
+ * Paramètres relevés sur chaque site en décembre 2026 : s'ils changent, seul ce fichier est à corriger.
  */
 export interface JobBoardLink {
   name: string
@@ -14,9 +17,11 @@ export interface JobBoardQuery {
   what: string
   /** Ville. */
   where: string
+  /** Rayon souhaité autour de la ville (0 : non précisé). */
+  radiusKm?: number
+  /** Commune localisée, nécessaire à La bonne alternance, France Travail et l'Apec. */
+  place?: Place | null
 }
-
-const enc = encodeURIComponent
 
 /** Ajoute « alternance » au métier si l'intitulé ne le dit pas déjà. */
 export function alternanceKeywords(what: string): string {
@@ -24,42 +29,79 @@ export function alternanceKeywords(what: string): string {
   return /alternan|apprenti/i.test(w) ? w : `alternance ${w}`.trim()
 }
 
-export function jobBoardLinks({ what, where }: JobBoardQuery): JobBoardLink[] {
-  const keywords = alternanceKeywords(what)
-  const place = where.trim()
-  const pickPlace = place ? ` Le lieu se choisit sur place (${place}).` : ''
+/** Adresse avec ses paramètres renseignés ; les paramètres vides sont omis. */
+function withParams(base: string, params: Record<string, string | number>): string {
+  const query = Object.entries(params)
+    .filter(([, v]) => v !== '')
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('&')
+  return query ? `${base}?${query}` : base
+}
+
+/** Plus petit palier accepté par le site qui couvre le rayon demandé ('' si aucun rayon). */
+const stepUp = (km: number, steps: number[]): number | '' => (km > 0 ? (steps.find((s) => s >= km) ?? steps.at(-1) ?? '') : '')
+
+const FRANCE_TRAVAIL_RADIUS = [5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+const INDEED_RADIUS = [5, 10, 15, 25, 35, 50, 100]
+/** LinkedIn compte en miles : 5, 10, 25, 50 et 100 miles. */
+const LINKEDIN_MILES: Record<number, number> = { 8: 5, 16: 10, 40: 25, 80: 50, 160: 100 }
+
+/** Code de l'Apec : le numéro du département, sans zéro initial. Corse et outre-mer suivent d'autres codes : non transmis. */
+const apecDepartment = (department: string): string => (/^\d{2}$/.test(department) ? String(Number(department)) : '')
+
+export function jobBoardLinks({ what, where, radiusKm = 0, place = null }: JobBoardQuery): JobBoardLink[] {
+  const title = what.trim()
+  const keywords = alternanceKeywords(title)
+  const city = where.trim()
+  const km = city ? radiusKm : 0
+  const toLocate = city && !place ? ' Localisez votre ville pour que le lieu soit pré-rempli.' : ''
+  const linkedInKm = stepUp(km, Object.keys(LINKEDIN_MILES).map(Number))
   return [
     {
-      // Sa recherche s'appuie sur des codes métier et des coordonnées : impossible à pré-remplir, on ouvre l'accueil.
       name: 'La bonne alternance',
-      url: 'https://labonnealternance.apprentissage.beta.gouv.fr/',
-      hint: 'Service public : offres, formations et entreprises qui recrutent souvent en alternance (utile pour les candidatures spontanées). Recherche à saisir sur place.',
+      url: withParams('https://labonnealternance.apprentissage.beta.gouv.fr/recherche', {
+        q: title,
+        ...(place && { lieu_label: place.name, latitude: place.lat, longitude: place.lon, radius: km || '' }),
+      }),
+      hint: `Service public : offres, et surtout entreprises qui recrutent souvent en alternance, à contacter en candidature spontanée.${toLocate}`,
     },
     {
-      // Le lieu attend un code commune : la ville dans les mots-clés ne renvoie aucun résultat.
+      // E2 : contrat d'apprentissage, FS : contrat de professionnalisation.
       name: 'France Travail',
-      url: `https://candidat.francetravail.fr/offres/recherche?motsCles=${enc(keywords)}`,
-      hint: `Offres du service public de l'emploi et de ses partenaires.${pickPlace}`,
-    },
-    {
-      name: 'Indeed',
-      url: `https://fr.indeed.com/jobs?q=${enc(keywords)}${place ? `&l=${enc(place)}` : ''}`,
-      hint: "Agrégateur très large : pensez à remonter à l'annonce d'origine.",
+      url: withParams('https://candidat.francetravail.fr/offres/recherche', {
+        motsCles: title,
+        natureOffre: 'E2,FS',
+        ...(place && { lieux: place.code, rayon: stepUp(km, FRANCE_TRAVAIL_RADIUS) }),
+      }),
+      hint: `Offres du service public de l'emploi et de ses partenaires, contrats d'apprentissage et de professionnalisation uniquement.${toLocate}`,
     },
     {
       name: 'HelloWork',
-      url: `https://www.hellowork.com/fr-fr/emploi/recherche.html?k=${enc(keywords)}${place ? `&l=${enc(place)}` : ''}`,
-      hint: "Beaucoup d'offres de PME et d'ETI en région.",
+      url: withParams('https://www.hellowork.com/fr-fr/emploi/recherche.html', { k: title, l: city, ray: km || '', c: 'Alternance' }),
+      hint: "Beaucoup d'offres de PME et d'ETI en région, mais aussi beaucoup d'annonces publiées par des écoles.",
+    },
+    {
+      name: 'Indeed',
+      url: withParams('https://fr.indeed.com/jobs', { q: keywords, l: city, radius: stepUp(km, INDEED_RADIUS) }),
+      hint: "Agrégateur très large : pensez à remonter à l'annonce d'origine.",
     },
     {
       name: 'LinkedIn',
-      url: `https://www.linkedin.com/jobs/search/?keywords=${enc(keywords)}${place ? `&location=${enc(place)}` : ''}`,
+      url: withParams('https://www.linkedin.com/jobs/search/', {
+        keywords,
+        location: place ? `${place.name}, France` : city,
+        distance: linkedInKm === '' ? '' : (LINKEDIN_MILES[linkedInKm] ?? ''),
+      }),
       hint: 'Utile aussi pour repérer le recruteur et lui écrire.',
     },
     {
       name: 'Apec',
-      url: `https://www.apec.fr/candidat/recherche-emploi.html/emploi?motsCles=${enc(keywords)}`,
-      hint: `Offres cadres et jeunes diplômés, alternances de niveau Bac+4 / Bac+5.${pickPlace}`,
+      url: withParams('https://www.apec.fr/candidat/recherche-emploi.html/emploi', {
+        motsCles: title,
+        lieux: place ? apecDepartment(place.department) : '',
+        typesContrat: '20053',
+      }),
+      hint: `Alternances de niveau Bac+4 / Bac+5, dans tout le département.${toLocate}`,
     },
     {
       // Son moteur n'accepte plus de recherche par l'adresse : on ouvre la page des offres.
@@ -69,7 +111,7 @@ export function jobBoardLinks({ what, where }: JobBoardQuery): JobBoardLink[] {
     },
     {
       name: 'Google',
-      url: `https://www.google.com/search?q=${enc(['offres', keywords, place].filter(Boolean).join(' '))}`,
+      url: withParams('https://www.google.com/search', { q: ['offres', keywords, city].filter(Boolean).join(' ') }),
       hint: "Vue d'ensemble, et pages carrière que les autres sites ne relaient pas.",
     },
   ]

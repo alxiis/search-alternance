@@ -1,16 +1,19 @@
-import { Building2, Briefcase, CopyPlus, ExternalLink, Globe, Import, ShieldCheck, Telescope, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Building2, Briefcase, CopyPlus, ExternalLink, Globe, Import, Loader2, MapPin, ShieldCheck, Telescope, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BookmarkletInstall } from '../components/BookmarkletInstall'
 import { CLOSED_STATUSES, DEFAULT_CLAUDE_URL } from '../data/constants'
 import { useStore } from '../hooks/useStore'
+import { useToast } from '../hooks/useToast'
 import { useUi } from '../hooks/useUi'
 import { buildFindCompanyJobsPrompt } from '../prompts/findCompanyJobs'
 import type { SearchPromptOptions } from '../prompts/format'
 import { buildSearchCompaniesPrompt } from '../prompts/searchCompanies'
 import { buildSearchJobsPrompt } from '../prompts/searchJobs'
 import { buildSimilarCompaniesPrompt } from '../prompts/similarCompanies'
+import { resolvePlace } from '../services/companyDirectory'
 import { jobBoardLinks } from '../utils/jobBoards'
+import { cn, normalizeText, unique } from '../utils/text'
 import { isHttpUrl } from '../utils/url'
 
 function ToolCard({ icon: Icon, title, description, children, action, disabled, disabledHint }: {
@@ -43,6 +46,7 @@ function ToolCard({ icon: Icon, title, description, children, action, disabled, 
 export function SearchPage() {
   const { data, saveSettings, markCompanySearched } = useStore()
   const { showPrompt, openImport, verifyJob } = useUi()
+  const { notify } = useToast()
   const { profile, criteria, companies, jobs, settings } = data
   const activeCriteria = criteria.find((c) => c.id === settings.activeCriteriaId) ?? criteria[0]
   const [companyId, setCompanyId] = useState('')
@@ -50,6 +54,8 @@ export function SearchPage() {
   const [focus, setFocus] = useState('')
   const [excludeKnown, setExcludeKnown] = useState(true)
   const [claudeUrl, setClaudeUrl] = useState(settings.claudeUrl)
+  const [chosenTitle, setChosenTitle] = useState('')
+  const [locating, setLocating] = useState(false)
 
   const sortedCompanies = useMemo(() => [...companies].sort((a, b) => a.name.localeCompare(b.name, 'fr')), [companies])
   // Offres à vérifier : celles encore en cours d'abord, libellées avec leur entreprise pour les distinguer.
@@ -71,7 +77,24 @@ export function SearchPage() {
   const what = activeCriteria?.jobTitle || profile.mainSearch
   const where = activeCriteria?.city || profile.city
   const missing = [!what && 'le métier recherché', !where && 'la ville'].filter(Boolean).join(' et ')
-  const boards = useMemo(() => jobBoardLinks({ what, where }), [what, where])
+  const radiusKm = activeCriteria?.radiusKm || profile.mobilityRadiusKm
+  const titles = unique([what, ...(activeCriteria?.otherTitles ?? [])].map((t) => t.trim()).filter(Boolean))
+  const boardTitle = titles.includes(chosenTitle) ? chosenTitle : (titles[0] ?? '')
+  const place = settings.place && where.trim() && settings.place.query === normalizeText(where) ? settings.place : null
+  const boards = useMemo(() => jobBoardLinks({ what: boardTitle, where, radiusKm, place }), [boardTitle, where, radiusKm, place])
+
+  const locate = async () => {
+    setLocating(true)
+    try {
+      const found = await resolvePlace(where)
+      if (found) await saveSettings({ place: found })
+      else notify(`Aucune commune trouvée pour « ${where.trim()} ». Vérifiez la ville dans vos critères.`, 'error')
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Localisation impossible.', 'error')
+    } finally {
+      setLocating(false)
+    }
+  }
 
   const options: SearchPromptOptions = { focus, known: excludeKnown ? { companies, jobs } : undefined }
   const hasKnown = companies.length > 0 || jobs.length > 0
@@ -213,11 +236,34 @@ export function SearchPage() {
             <div>
               <h2 className="font-semibold text-foreground">Chercher directement sur les sites d'emploi</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {what || where ? <>Recherche pré-remplie quand le site le permet : <strong className="font-medium text-foreground">{[what, where].filter(Boolean).join(' · ')}</strong>.</> : 'Renseignez un métier et une ville dans vos critères pour pré-remplir ces recherches.'}
+                {what || where ? <>Recherche pré-remplie quand le site le permet : <strong className="font-medium text-foreground">{[boardTitle, place ? `${place.name} (${place.department})` : where, where && radiusKm ? `${radiusKm} km` : ''].filter(Boolean).join(' · ')}</strong>.</> : 'Renseignez un métier et une ville dans vos critères pour pré-remplir ces recherches.'}
                 {' '}Une offre vous plaît ? Ajoutez-la en un clic avec le bouton de capture ci-dessous.
               </p>
             </div>
           </div>
+          {titles.length > 1 && (
+            <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Intitulé à chercher">
+              {titles.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={t === boardTitle}
+                  className={cn('rounded-full border px-3 py-1 text-xs font-medium', t === boardTitle ? 'border-primary bg-accent text-accent-foreground' : 'border-border text-muted-foreground hover:text-foreground')}
+                  onClick={() => setChosenTitle(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+          {where.trim() && !place && (
+            <div className="mt-4 rounded-lg bg-muted p-3">
+              <button type="button" className="btn-secondary btn-sm" disabled={locating} onClick={() => void locate()}>
+                {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <MapPin className="h-3.5 w-3.5" aria-hidden />} Localiser {where.trim()}
+              </button>
+              <p className="hint">À faire une fois : La bonne alternance, France Travail et l'Apec ont besoin du code de la commune. Seul le nom de la ville est envoyé à l'API Géo de l'État.</p>
+            </div>
+          )}
           <ul className="mt-4 flex flex-wrap gap-2">
             {boards.map((b) => (
               <li key={b.name}>

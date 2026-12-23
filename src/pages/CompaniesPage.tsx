@@ -11,7 +11,7 @@ import { ALL_PROSPECT_STATUSES, PROSPECT_META } from '../data/constants'
 import { emptyCompany } from '../lib/factories'
 import type { ProspectStatus } from '../types'
 import { findCompanyByName } from '../utils/dedupe'
-import { normalizeText } from '../utils/text'
+import { matchTexts } from '../utils/textSearch'
 
 export function CompaniesPage() {
   const { data, saveCompany } = useStore()
@@ -23,10 +23,9 @@ export function CompaniesPage() {
   const [name, setName] = useState('')
 
   const visible = useMemo(() => {
-    const q = normalizeText(query)
-    return [...data.companies]
-      .filter((c) => !prospect || c.prospectStatus === prospect)
-      .filter((c) => !q || normalizeText(`${c.name} ${c.sector} ${c.location} ${c.notes} ${c.contacts.map((p) => `${p.name} ${p.role}`).join(' ')}`).includes(q))
+    const matches = matchTexts(query, data.companies.map((c) => [c.name, c.sector, c.location, c.notes, ...c.contacts.map((p) => `${p.name} ${p.role}`)].join(' ')))
+    return data.companies
+      .filter((c, i) => matches[i] && (!prospect || c.prospectStatus === prospect))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
   }, [data.companies, query, prospect])
 

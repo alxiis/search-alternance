@@ -49,7 +49,7 @@ export function buildFindContactsPrompt(company: Company, profile: Profile, crit
   return buildPrompt(FIND_CONTACTS_TEMPLATE, {
     today: todayText(),
     company: companyToText(company),
-    profile: profileToText(profile),
+    profile: profileToText(profile, { criteria }),
     criteria: criteriaToText(criteria),
     known: known ? `## Contacts que j'ai déjà\n${known}` : '',
     rules: NO_INVENTION_RULES,

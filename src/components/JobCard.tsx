@@ -4,6 +4,7 @@ import type { JobOffer } from '../types'
 import { formatShortDate } from '../utils/dates'
 import { offerSearchUrl } from '../utils/url'
 import { CvButton } from './CvButton'
+import { SchoolBadge } from './SchoolBadge'
 import { AvailabilityBadge, ScoreBadge } from './ScoreBadge'
 import { StatusSelect } from './StatusSelect'
 
@@ -26,6 +27,7 @@ export function JobCard({ job, companyName }: Props) {
         <div className="flex shrink-0 flex-col items-end gap-1">
           <ScoreBadge score={job.compatibilityScore} estimated={!job.analysis} />
           <AvailabilityBadge availability={job.availability} verifiedAt={job.verifiedAt} expiresAt={job.expiresAt} />
+          <SchoolBadge name={companyName} />
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">

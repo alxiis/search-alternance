@@ -2,10 +2,10 @@ import { FileSearch, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { CONTRACT_TYPES, STUDY_LEVELS } from '../data/constants'
 import { useAutosave } from '../hooks/useAutosave'
+import { useDraft } from '../hooks/useDraft'
 import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
 import { extractPdfText } from '../services/pdfText'
-import type { Profile } from '../types'
 import { SaveIndicator } from './SaveIndicator'
 import { NumberField, SelectField, TagInput, TextArea, TextField } from './fields'
 
@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function ProfileForm() {
   const { data, saveProfile } = useStore()
   const { notify } = useToast()
-  const [p, setP] = useState<Profile>(data.profile)
+  const [p, set] = useDraft(data.profile)
   const [extracting, setExtracting] = useState(false)
   const cvFile = data.files.find((f) => f.id === 'cv')
 
@@ -43,8 +43,7 @@ export function ProfileForm() {
       setExtracting(false)
     }
   }
-  const saveState = useAutosave(p, saveProfile)
-  const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setP((cur) => ({ ...cur, [key]: value }))
+  const saveState = useAutosave(p, saveProfile, data.profile)
   const full = 'sm:col-span-2'
 
   return (
@@ -57,7 +56,7 @@ export function ProfileForm() {
         <TextField label="Formation" value={p.education} onChange={(v) => set('education', v)} placeholder="Ex. : Bachelor Développement web" />
         <TextField label="École / établissement" value={p.school} onChange={(v) => set('school', v)} hint="Sert à retrouver d'anciens élèves dans les entreprises visées." />
         <SelectField label="Niveau d'études" value={p.studyLevel} onChange={(v) => set('studyLevel', v)} options={['', ...STUDY_LEVELS]} />
-        <TextField label="E-mail" type="email" value={p.email} onChange={(v) => set('email', v)} hint="Affiché en tête de vos CV adaptés. Jamais inclus dans les prompts." />
+        <TextField label="E-mail" type="email" value={p.email} onChange={(v) => set('email', v)} hint="Affiché en tête de vos CV adaptés. Retiré des prompts, même s'il figure dans le texte de votre CV." />
         <TextField label="Téléphone" type="tel" value={p.phone} onChange={(v) => set('phone', v)} hint="Idem : reste dans ce navigateur." />
         <TextField label="Ville" value={p.city} onChange={(v) => set('city', v)} />
         <NumberField label="Rayon de mobilité (km)" value={p.mobilityRadiusKm} onChange={(v) => set('mobilityRadiusKm', v)} />
@@ -86,7 +85,7 @@ export function ProfileForm() {
       <Section title="Textes complémentaires">
         <div className={full}><TextArea label="Informations complémentaires" rows={3} value={p.extraInfo} onChange={(v) => set('extraInfo', v)} /></div>
         <div className={full}>
-          <TextArea label="Texte de mon CV de base" rows={8} value={p.cvText} onChange={(v) => set('cvText', v)} hint="Point de départ des CV adaptés à chaque offre. Extrayez-le de votre PDF ou collez-le ; ajoutez ici tout ce qui n'y figure pas encore (nouveau projet, nouvelle compétence)." />
+          <TextArea label="Texte de mon CV de base" rows={8} value={p.cvText} onChange={(v) => set('cvText', v)} hint="Point de départ des CV adaptés à chaque offre. Extrayez-le de votre PDF ou collez-le ; ajoutez ici tout ce qui n'y figure pas encore (nouveau projet, nouvelle compétence). E-mail, téléphone et adresse postale sont retirés des prompts." />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" className="btn-secondary btn-sm" disabled={!cvFile || extracting} onClick={() => void extractCv()}>
               {extracting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <FileSearch className="h-3.5 w-3.5" aria-hidden />} Extraire le texte de mon CV (PDF)

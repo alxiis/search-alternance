@@ -1,6 +1,6 @@
 import type { AppData, AppSettings, Company, JobOffer, Profile, SearchCriteria, StoredFile } from '../types'
 import { db } from '../lib/db'
-import { emptyProfile, emptySettings, hydrateCompany, hydrateCriteria, hydrateJob } from '../lib/factories'
+import { emptyProfile, emptySettings, hydrateCompany, hydrateCriteria, hydrateJob, hydrateProfile, hydrateSettings } from '../lib/factories'
 
 const PROFILE_ID = 'me'
 const SETTINGS_ID = 'app'
@@ -19,8 +19,8 @@ export async function loadAll(): Promise<AppData> {
   const { id: _p, ...profile } = profiles[0] ?? { id: PROFILE_ID, ...emptyProfile() }
   const { id: _s, ...savedSettings } = settings[0] ?? { id: SETTINGS_ID, ...emptySettings() }
   return {
-    profile: { ...emptyProfile(), ...profile },
-    settings: { ...emptySettings(), ...savedSettings },
+    profile: hydrateProfile(profile),
+    settings: hydrateSettings(savedSettings),
     criteria: criteria.map(hydrateCriteria),
     companies: companies.map(hydrateCompany),
     jobs: jobs.map(hydrateJob),

@@ -2,6 +2,7 @@ import { Briefcase, KanbanSquare, LayoutDashboard, Menu, Search, X, type LucideI
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../utils/text'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
 
@@ -46,7 +47,9 @@ export function Layout() {
 
       <Header onMenu={() => setDrawer(true)} />
       <main className="mx-auto max-w-7xl px-4 py-6 pb-28 md:px-8 md:py-8 md:pb-10">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Navigation rapide">

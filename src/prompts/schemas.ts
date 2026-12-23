@@ -179,8 +179,9 @@ export const NO_INVENTION_RULES = `Règles impératives :
 /** Savoir-faire propre à la recherche d'alternance en France, commun à toutes les recherches. */
 export const SEARCH_METHOD = `Méthode de recherche :
 - Fais plusieurs recherches plutôt qu'une seule, en variant le vocabulaire : « alternance », « alternant(e) », « apprentissage », « apprenti(e) », « contrat de professionnalisation », combinés à l'intitulé du métier, à ses intitulés voisins, aux technologies clés, puis à la ville, aux communes voisines et au département.
+- Si mes critères donnent plusieurs intitulés, fais au moins une recherche complète pour chacun : la même alternance est publiée sous des noms différents.
 - Sources à consulter, dans cet ordre : pages carrière des entreprises (et leurs outils de recrutement : Welcome to the Jungle, Workday, SmartRecruiters, Teamtailor, Recruitee, Lever, Greenhouse…), La bonne alternance, France Travail, Apec, HelloWork, Indeed, LinkedIn, JobTeaser, puis les sites des écoles et CFA qui relaient des offres d'entreprises partenaires.
 - Quand une offre est relayée par un agrégateur, remonte à l'annonce d'origine et donne cette URL en priorité ; cite l'agrégateur dans "source".
-- Écarte les annonces qui sont en réalité des formations payantes ou des écoles qui recrutent des étudiants, et non des employeurs.
+- Beaucoup d'annonces sont publiées par des écoles ou des centres de formation (Studi, ISCOD, IFAG…). Si l'entreprise qui recrute est nommée, retiens l'offre sous le nom de cette entreprise. Sinon, ou si l'offre impose de suivre leur formation, écarte-la.
 - Une offre de stage, de CDI ou de CDD ne remplace pas une alternance : ne la retiens que si mes critères l'autorisent.
 - Pour chaque offre, contrôle : annonce en ligne à la date du jour, lieu dans ma zone, niveau d'études préparé compatible avec le mien, date de début compatible avec ma disponibilité, ancienneté de l'annonce dans la limite fixée.`

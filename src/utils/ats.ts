@@ -45,7 +45,9 @@ export function atsNormalize(text: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[’']/g, ' ')
+    // Lettre élidée (« c'est », « l'offre ») et « R&D » : sans cela, « C » et « R » passeraient pour des langages cités.
+    .replace(/(?<![a-z0-9])(?:[cdjlmnst]|(?:jus|lors|puis|quoi)?qu)[’']/g, ' ')
+    .replace(/(?<![a-z0-9])([a-z])\s?&\s?([a-z])(?![a-z0-9+#])/g, '$1$2')
     .replace(/[^a-z0-9+#]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

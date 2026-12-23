@@ -7,6 +7,20 @@ export function normalizeText(s: string): string {
     .trim()
 }
 
+/**
+ * Clé de comparaison d'une compétence ou d'un mot-clé. Comme `normalizeText`, mais garde les symboles qui
+ * terminent un nom : « C », « C++ » et « C# » sont trois langages différents.
+ */
+export function termKey(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[+#]+(?=[a-z0-9])/g, ' ')
+    .replace(/[^a-z0-9+#]+/g, ' ')
+    .trim()
+}
+
 export function splitList(s: string): string[] {
   return s
     .split(/[,;\n]/)
@@ -17,7 +31,7 @@ export function splitList(s: string): string[] {
 export function unique(list: string[]): string[] {
   const seen = new Set<string>()
   return list.filter((x) => {
-    const k = normalizeText(x)
+    const k = termKey(x)
     if (!k || seen.has(k)) return false
     seen.add(k)
     return true

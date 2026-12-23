@@ -7,13 +7,14 @@ import { normalizeNaf, SECTOR_PRESETS, SIZE_PRESETS } from '../data/sectors'
 import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
 import {
-  directoryPageUrl, distanceKm, searchCommunes, searchDirectory,
+  communesWithin, directoryPageUrl, distanceKm, MAX_RADIUS_KM, searchCommunes, searchDirectory,
   type Commune, type DirectoryCompany, type DirectoryPage, type DirectoryQuery,
 } from '../services/companyDirectory'
 import { findCompanyByName } from '../utils/dedupe'
 import { cn } from '../utils/text'
 
 const CUSTOM = 'custom'
+const RADIUS_CHOICES = [5, 10, 20, 30, 40, MAX_RADIUS_KM]
 const SOURCE = 'Registre national des entreprises (recherche-entreprises.api.gouv.fr)'
 
 function Badge({ tone, children }: { tone: keyof typeof TONE_BADGE; children: string }) {
@@ -30,9 +31,13 @@ export function ProspectionPage() {
   const [customNaf, setCustomNaf] = useState('')
   const [text, setText] = useState('')
   const [city, setCity] = useState(activeCriteria?.city || data.profile.city)
-  const [zoneKind, setZoneKind] = useState<'department' | 'commune'>('department')
+  const [zoneKind, setZoneKind] = useState<'radius' | 'department' | 'commune'>('radius')
+  const [radiusKm, setRadiusKm] = useState(() => {
+    const wanted = activeCriteria?.radiusKm || data.profile.mobilityRadiusKm || 30
+    return RADIUS_CHOICES.find((km) => km >= wanted) ?? MAX_RADIUS_KM
+  })
   const [sizeIds, setSizeIds] = useState<string[]>(['small', 'medium'])
-  const [hideTraining, setHideTraining] = useState(true)
+  const [hideSchools, setHideSchools] = useState(true)
 
   const [communes, setCommunes] = useState<Commune[]>([])
   const [communeCode, setCommuneCode] = useState('')
@@ -74,7 +79,7 @@ export function ProspectionPage() {
     const naf = sectorId === CUSTOM ? customCodes.map(normalizeNaf).filter(Boolean) : (sector?.naf ?? [])
     if (!naf.length && !text.trim()) return setError('Choisissez un secteur, saisissez un code NAF ou un mot-clé.')
     if (invalidCodes.length) return setError(`Code NAF invalide : ${invalidCodes.join(', ')}. Le format attendu est « 62.01Z ».`)
-    if (!city.trim()) return setError('Indiquez une ville : la recherche se fait dans cette commune ou dans son département.')
+    if (!city.trim()) return setError('Indiquez une ville : la recherche se fait autour d’elle.')
 
     setLoading(true)
     setError(null)
@@ -92,12 +97,21 @@ export function ProspectionPage() {
         setLoading(false)
         return setError(`Aucune commune trouvée pour « ${city.trim()} ». Vérifiez l'orthographe.`)
       }
+      let zone: DirectoryQuery['zone'] = { kind: 'department', code: place.department }
+      if (zoneKind === 'commune') zone = { kind: 'communes', codes: [place.code] }
+      if (zoneKind === 'radius') {
+        if (place.lat === null || place.lon === null) {
+          setLoading(false)
+          return setError(`La position de ${place.name} est inconnue : choisissez « Tout le département ».`)
+        }
+        zone = { kind: 'communes', codes: await communesWithin({ lat: place.lat, lon: place.lon }, radiusKm) }
+      }
       const sizeCodes = SIZE_PRESETS.filter((s) => sizeIds.includes(s.id)).flatMap((s) => s.codes)
       await run(
         {
           naf,
           text,
-          zone: zoneKind === 'commune' ? { kind: 'commune', code: place.code } : { kind: 'department', code: place.department },
+          zone,
           sizeCodes: sizeIds.length === SIZE_PRESETS.length ? [] : sizeCodes,
           page: 1,
         },
@@ -129,7 +143,8 @@ export function ProspectionPage() {
     }
   }
 
-  const visible = hideTraining ? found.filter((c) => !c.isTrainingOrganization) : found
+  // Une activité demandée explicitement (universités, code 85.xx) n'est jamais masquée.
+  const visible = hideSchools ? found.filter((c) => !c.isSchool || query?.naf.includes(c.naf)) : found
   const hiddenCount = found.length - visible.length
   const center = commune && commune.lat !== null && commune.lon !== null ? { lat: commune.lat, lon: commune.lon } : null
 
@@ -175,10 +190,16 @@ export function ProspectionPage() {
           </div>
           <div>
             <label htmlFor="prospect-zone" className="label">Zone</label>
-            <select id="prospect-zone" className="input" value={zoneKind} onChange={(e) => setZoneKind(e.target.value as 'department' | 'commune')}>
+            <select id="prospect-zone" className="input" value={zoneKind} onChange={(e) => setZoneKind(e.target.value as typeof zoneKind)}>
+              <option value="radius">Dans un rayon autour de la ville</option>
               <option value="department">Tout le département</option>
               <option value="commune">Cette commune uniquement</option>
             </select>
+            {zoneKind === 'radius' && (
+              <select className="input mt-2" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} aria-label="Rayon">
+                {RADIUS_CHOICES.map((km) => <option key={km} value={km}>{km} km</option>)}
+              </select>
+            )}
           </div>
         </div>
 
@@ -205,7 +226,7 @@ export function ProspectionPage() {
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />} Chercher
           </button>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" className="h-4 w-4 rounded border-input accent-[var(--primary)]" checked={hideTraining} onChange={(e) => setHideTraining(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 rounded border-input accent-[var(--primary)]" checked={hideSchools} onChange={(e) => setHideSchools(e.target.checked)} />
             Masquer les écoles et organismes de formation
           </label>
         </div>
@@ -227,12 +248,12 @@ export function ProspectionPage() {
         <section className="space-y-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {result.total.toLocaleString('fr-FR')} entreprise{result.total > 1 ? 's' : ''} dans le registre, {visible.length} affichée{visible.length > 1 ? 's' : ''}
-            {hiddenCount > 0 ? ` (${hiddenCount} organisme${hiddenCount > 1 ? 's' : ''} de formation masqué${hiddenCount > 1 ? 's' : ''})` : ''}.
+            {hiddenCount > 0 ? ` (${hiddenCount} école${hiddenCount > 1 ? 's' : ''} ou organisme${hiddenCount > 1 ? 's' : ''} de formation masqué${hiddenCount > 1 ? 's' : ''})` : ''}.
           </p>
 
           {visible.length === 0 ? (
             <div className="card">
-              <EmptyState icon={Building2} title="Aucune entreprise" description="Élargissez la zone au département, cochez d'autres tailles ou essayez un secteur voisin." />
+              <EmptyState icon={Building2} title="Aucune entreprise" description="Élargissez la zone, cochez d'autres tailles ou essayez un secteur voisin." />
             </div>
           ) : (
             <ul className="grid gap-3 lg:grid-cols-2">
@@ -252,7 +273,7 @@ export function ProspectionPage() {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         {existing && <Badge tone="indigo">Déjà suivie</Badge>}
-                        {c.isTrainingOrganization && <Badge tone="amber">Organisme de formation</Badge>}
+                        {c.isSchool && <Badge tone="amber">École ou formation</Badge>}
                       </div>
                     </div>
                     {c.isBranch && c.headOfficeCity && c.headOfficeCity !== c.city && (

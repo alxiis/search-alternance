@@ -50,6 +50,8 @@ export interface SearchCriteria {
   id: string
   name: string
   jobTitle: string
+  /** Autres intitulés sous lesquels la même alternance peut paraître. */
+  otherTitles: string[]
   keywords: string[]
   city: string
   radiusKm: number
@@ -331,10 +333,23 @@ export interface FollowUpTask {
   overdue: boolean
 }
 
+/** Commune localisée avec l'API Géo, mémorisée pour pré-remplir les sites qui exigent un code ou des coordonnées. */
+export interface Place {
+  /** Ville saisie (normalisée) : si elle change, la commune est à localiser à nouveau. */
+  query: string
+  code: string
+  name: string
+  department: string
+  postalCode: string
+  lat: number
+  lon: number
+}
+
 export interface AppSettings {
   claudeUrl: string
   activeCriteriaId: string | null
   followUpDays: number
+  place: Place | null
 }
 
 export interface StoredFile {

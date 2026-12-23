@@ -1,5 +1,8 @@
-import { DEFAULT_CLAUDE_URL } from '../data/constants'
-import type { Application, AppSettings, ClaudeAnalysis, Company, Contact, JobOffer, Profile, SearchCriteria, TailoredCv } from '../types'
+import { ALL_PROSPECT_STATUSES, ALL_STATUSES, CHANNEL_LABELS, DEFAULT_CLAUDE_URL, REMOTE_LABELS } from '../data/constants'
+import type {
+  Application, AppSettings, ClaudeAnalysis, Company, Contact, ContactChannel, ContactEvent, CoverLetters, JobOffer, Place, Profile, RemoteMode,
+  SearchCriteria, TailoredCv,
+} from '../types'
 import { nowIso, today } from '../utils/dates'
 import { uid } from '../utils/id'
 
@@ -36,7 +39,7 @@ export function emptyProfile(): Profile {
 }
 
 export function emptySettings(): AppSettings {
-  return { claudeUrl: DEFAULT_CLAUDE_URL, activeCriteriaId: null, followUpDays: 7 }
+  return { claudeUrl: DEFAULT_CLAUDE_URL, activeCriteriaId: null, followUpDays: 7, place: null }
 }
 
 export function emptyCriteria(name = 'Nouvelle recherche'): SearchCriteria {
@@ -44,6 +47,7 @@ export function emptyCriteria(name = 'Nouvelle recherche'): SearchCriteria {
     id: uid(),
     name,
     jobTitle: '',
+    otherTitles: [],
     keywords: [],
     city: '',
     radiusKm: 30,
@@ -179,27 +183,77 @@ export function emptyJob(url = ''): JobOffer {
 }
 
 /*
- * Hydratation : un enregistrement créé par une version antérieure (IndexedDB ou sauvegarde JSON)
- * n'a pas les champs ajoutés depuis. On les complète avec les valeurs par défaut, sans toucher au reste.
+ * Hydratation : un enregistrement créé par une version antérieure (IndexedDB ou sauvegarde JSON) n'a pas les champs
+ * ajoutés depuis, et une sauvegarde modifiée à la main peut contenir n'importe quoi. Un champ absent ou du mauvais
+ * type prend sa valeur par défaut, sans toucher au reste : une seule offre abîmée rendait la page entière blanche.
  */
-export function hydrateJob(j: JobOffer): JobOffer {
-  const base = emptyJob()
+type Obj = Record<string, unknown>
+export const isRecord = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Un défaut `null` accepte toute valeur : les champs concernés sont contrôlés à part. */
+function conform<T extends object>(base: T, raw: unknown): T {
+  if (!isRecord(raw)) return base
+  const out: Obj = { ...raw }
+  for (const [key, fallback] of Object.entries(base) as Array<[string, unknown]>) {
+    const v = raw[key]
+    if (fallback === null) out[key] = v ?? null
+    else if (Array.isArray(fallback)) out[key] = Array.isArray(v) ? v : fallback
+    else if (typeof fallback === 'object') out[key] = conform(fallback as Obj, v)
+    else out[key] = typeof v === typeof fallback ? v : fallback
+  }
+  return out as T
+}
+
+const oneOf = <T extends string>(allowed: readonly T[], value: T, fallback: T): T => (allowed.includes(value) ? value : fallback)
+
+const emptyLetters = (): CoverLetters => ({ full: '', short: '', emailSubject: '', email: '', linkedin: '', generatedAt: nowIso() })
+const emptyEvent = (): ContactEvent => ({ id: uid(), date: today(), channel: 'other', note: '' })
+
+export function hydrateProfile(p: unknown): Profile {
+  return conform(emptyProfile(), p)
+}
+
+const isPlace = (v: unknown): v is Place =>
+  isRecord(v) &&
+  [v.query, v.code, v.name, v.department, v.postalCode].every((x) => typeof x === 'string') &&
+  Number.isFinite(v.lat) && Number.isFinite(v.lon)
+
+export function hydrateSettings(s: unknown): AppSettings {
+  const settings = conform(emptySettings(), s)
+  return { ...settings, place: isPlace(settings.place) ? settings.place : null }
+}
+
+export function hydrateJob(j: unknown): JobOffer {
+  const job = conform(emptyJob(), j)
   return {
-    ...base,
-    ...j,
-    application: { ...base.application, ...j.application, contact: { ...base.application.contact, ...j.application?.contact } },
+    ...job,
+    status: oneOf(ALL_STATUSES, job.status, 'to_analyze'),
+    availability: oneOf(['', 'open', 'expired', 'doubtful'], job.availability, ''),
+    analysis: isRecord(job.analysis) ? conform(emptyAnalysis(), job.analysis) : null,
+    coverLetters: isRecord(job.coverLetters) ? conform(emptyLetters(), job.coverLetters) : null,
+    cv: isRecord(job.cv) ? conform(emptyCv(), job.cv) : null,
   }
 }
 
-export function hydrateCriteria(c: SearchCriteria): SearchCriteria {
-  // Une recherche antérieure à `maxAgeDays` n'avait aucune limite d'ancienneté : on conserve ce comportement.
-  return { ...emptyCriteria(), ...c, maxAgeDays: c.maxAgeDays ?? 0 }
+export function hydrateCriteria(c: unknown): SearchCriteria {
+  const criteria = conform(emptyCriteria(), c)
+  return {
+    ...criteria,
+    remote: oneOf(Object.keys(REMOTE_LABELS) as RemoteMode[], criteria.remote, 'any'),
+    // Une recherche antérieure à `maxAgeDays` n'avait aucune limite d'ancienneté : on conserve ce comportement.
+    maxAgeDays: isRecord(c) && typeof c.maxAgeDays === 'number' ? c.maxAgeDays : 0,
+  }
 }
 
-export function hydrateCompany(c: Company): Company {
+export function hydrateCompany(c: unknown): Company {
+  const company = conform(emptyCompany(''), c)
   return {
-    ...emptyCompany(c.name ?? ''),
-    ...c,
-    contacts: (c.contacts ?? []).map((contact) => ({ ...emptyContact(), ...contact, history: contact.history ?? [] })),
+    ...company,
+    prospectStatus: oneOf(ALL_PROSPECT_STATUSES, company.prospectStatus, 'none'),
+    contacts: company.contacts.filter(isRecord).map((raw) => {
+      const contact = conform(emptyContact(), raw)
+      const history = contact.history.filter(isRecord).map((e) => conform(emptyEvent(), e))
+      return { ...contact, history: history.map((e) => ({ ...e, channel: oneOf(Object.keys(CHANNEL_LABELS) as ContactChannel[], e.channel, 'other') })) }
+    }),
   }
 }
