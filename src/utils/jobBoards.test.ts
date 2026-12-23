@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Place } from '../types'
-import { jobBoardLinks, type JobBoardQuery } from './jobBoards'
+import { employerLinks, jobBoardLinks, type JobBoardQuery } from './jobBoards'
 
 const COLOMIERS: Place = { query: 'colomiers', code: '31149', name: 'Colomiers', department: '31', postalCode: '31770', lat: 43.6112, lon: 1.3364 }
 const link = (name: string, query: Partial<JobBoardQuery> = {}) => {
@@ -53,4 +53,25 @@ test('sans ville ni rayon, aucun paramètre de lieu n’est envoyé', () => {
     expect(Object.keys(params).filter((k) => /^(l|ray|radius|rayon|distance|location|lieux|lieu_label)$/.test(k))).toEqual([])
   }
   expect(link('HelloWork', { radiusKm: 0 }).params.ray).toBeUndefined()
+})
+
+describe('repérer des employeurs par leurs technologies', () => {
+  const employer = (name: string, query: Partial<JobBoardQuery> = {}) => {
+    const found = employerLinks({ what: 'Zabbix', where: 'Colomiers', radiusKm: 40, place: COLOMIERS, ...query }).find((b) => b.name === name)
+    if (!found) throw new Error(`${name} absent`)
+    return Object.fromEntries(new URL(found.url).searchParams)
+  }
+  test('la technologie est cherchée dans la zone, tous contrats confondus', () => {
+    expect(employer('Apec')).toEqual({ motsCles: 'Zabbix', lieux: '31' })
+    expect(employer('HelloWork')).toEqual({ k: 'Zabbix', l: 'Colomiers', ray: '40' })
+    expect(employer('Indeed')).toEqual({ q: 'Zabbix', l: 'Colomiers', radius: '50' })
+    expect(employer('France Travail')).toEqual({ motsCles: 'Zabbix', lieux: '31149', rayon: '40' })
+  })
+  test('LinkedIn n’est pas proposé : il ignore la technologie demandée', () => {
+    expect(employerLinks({ what: 'Zabbix', where: 'Colomiers' }).map((b) => b.name)).toEqual(['Apec', 'HelloWork', 'Indeed', 'France Travail'])
+  })
+  test('sans commune localisée, aucun code n’est inventé', () => {
+    expect(employer('Apec', { place: null })).toEqual({ motsCles: 'Zabbix' })
+    expect(employer('France Travail', { place: null })).toEqual({ motsCles: 'Zabbix' })
+  })
 })
