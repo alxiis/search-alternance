@@ -5,74 +5,94 @@
 
 /* ---------- Jetons de couleur (thème clair par défaut) ---------- */
 :root {
-  --background: #f5f6f8;
-  --foreground: #0f172a;
+  --background: #eef3f2;
+  --foreground: #10312c;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f4f8;
-  --muted-foreground: #5b6a7f;
-  --border: #e3e8ef;
-  --input: #cdd5e0;
+  --card-foreground: #10312c;
+  --muted: #e6edeb;
+  --muted-foreground: #4b645f;
+  --border: #d3dedb;
+  --input: #9db3ae;
 
-  --primary: #4f46e5;
+  --primary: #0b6a5c;
   --primary-foreground: #ffffff;
-  --secondary: #f1f4f8;
-  --secondary-foreground: #334155;
-  --accent: #eef0ff;
-  --accent-foreground: #4338ca;
-  --ring: #6366f1;
+  --secondary: #e6edeb;
+  --secondary-foreground: #10312c;
+  --accent: #d9ebe6;
+  --accent-foreground: #0a5c50;
+  --ring: #0b6a5c;
 
-  --danger: #e11d48;
-  --danger-solid: #e11d48;
-  --danger-soft: #fff1f3;
-  --danger-soft-foreground: #9f1239;
-  --success: #059669;
-  --success-soft: #ecfdf5;
-  --success-soft-foreground: #065f46;
-  --warning: #d97706;
-  --warning-soft: #fffbeb;
-  --warning-soft-foreground: #92400e;
+  /* Menu latéral, et « aujourd'hui » : la seule grande surface de couleur du site. */
+  --nav: #10312c;
+  --nav-foreground: #cfe0dc;
+  --nav-hover: #1c443d;
+  --sun: #f6c453;
+  --sun-foreground: #10312c;
+  --today: #f6c453;
+  --today-foreground: #10312c;
+  --today-line: #d9a62f;
+  --today-late: #8a1f0b;
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.04);
+  --danger: #b3261e;
+  --danger-solid: #b3261e;
+  --danger-soft: #fbe6e2;
+  --danger-soft-foreground: #8a1f0b;
+  --success: #0b7a52;
+  --success-soft: #d8f0e3;
+  --success-soft-foreground: #0b5439;
+  --warning: #c98a10;
+  --warning-soft: #fdf0cf;
+  --warning-soft-foreground: #7a4b00;
+
+  --shadow-card: none;
   color-scheme: light;
 }
 
-/* ---------- Thème sombre : fond bleu nuit (pas noir), surfaces plus claires, couleurs désaturées ---------- */
+/* ---------- Thème sombre : vert nuit (pas noir), surfaces plus claires, « aujourd'hui » assourdi ---------- */
 :root.dark {
-  --background: #0e131d;
-  --foreground: #e6e9f0;
-  --card: #161c29;
-  --card-foreground: #e6e9f0;
-  --muted: #1d2433;
-  --muted-foreground: #99a3b6;
-  --border: #283044;
-  --input: #364058;
+  --background: #0e1917;
+  --foreground: #e4edea;
+  --card: #15231f;
+  --card-foreground: #e4edea;
+  --muted: #1d2f2a;
+  --muted-foreground: #9db5af;
+  --border: #29403a;
+  --input: #46635c;
 
-  --primary: #5b5fe8;
-  --primary-foreground: #ffffff;
-  --secondary: #1d2433;
-  --secondary-foreground: #cbd2e0;
-  --accent: #232a4d;
-  --accent-foreground: #b4bffd;
-  --ring: #8189f5;
+  --primary: #62c9b5;
+  --primary-foreground: #0a1f1b;
+  --secondary: #1d2f2a;
+  --secondary-foreground: #d5e2de;
+  --accent: #1f3f38;
+  --accent-foreground: #93dfcf;
+  --ring: #62c9b5;
 
-  --danger: #f4566f;
-  --danger-solid: #d6304f;
-  --danger-soft: rgb(244 63 94 / 0.13);
-  --danger-soft-foreground: #fda4b3;
-  --success: #34c48f;
-  --success-soft: rgb(16 185 129 / 0.13);
-  --success-soft-foreground: #7ee2b8;
-  --warning: #f0a83c;
-  --warning-soft: rgb(245 158 11 / 0.13);
-  --warning-soft-foreground: #f8cf7a;
+  --nav: #0a1311;
+  --nav-foreground: #b4c9c3;
+  --nav-hover: #182823;
+  --today: #352c14;
+  --today-foreground: #fbe9bf;
+  --today-line: #5f4f22;
+  --today-late: #ffb3a4;
+
+  --danger: #ff9584;
+  --danger-solid: #b93a2c;
+  --danger-soft: #43241f;
+  --danger-soft-foreground: #ffb9ac;
+  --success: #6fd0a0;
+  --success-soft: #17382a;
+  --success-soft-foreground: #93e0bb;
+  --warning: #eab54a;
+  --warning-soft: #3a2f13;
+  --warning-soft-foreground: #f7d688;
 
   --shadow-card: none;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -89,6 +109,15 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
+  --color-nav: var(--nav);
+  --color-nav-foreground: var(--nav-foreground);
+  --color-nav-hover: var(--nav-hover);
+  --color-sun: var(--sun);
+  --color-sun-foreground: var(--sun-foreground);
+  --color-today: var(--today);
+  --color-today-foreground: var(--today-foreground);
+  --color-today-line: var(--today-line);
+  --color-today-late: var(--today-late);
   --color-danger: var(--danger);
   --color-danger-solid: var(--danger-solid);
   --color-danger-soft: var(--danger-soft);
@@ -109,7 +138,6 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
@@ -132,11 +160,11 @@
 }
 
 @utility btn {
-  @apply inline-flex min-h-9 select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  @apply inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
 }
 
 @utility btn-primary {
-  @apply btn bg-primary text-primary-foreground shadow-sm hover:brightness-110 active:brightness-95;
+  @apply btn bg-primary text-primary-foreground hover:brightness-110 active:brightness-95;
 }
 
 @utility btn-secondary {
@@ -148,7 +176,7 @@
 }
 
 @utility btn-danger {
-  @apply btn bg-danger-solid text-white shadow-sm hover:brightness-110 active:brightness-95;
+  @apply btn bg-danger-solid text-white hover:brightness-110 active:brightness-95;
 }
 
 @utility btn-sm {
@@ -156,7 +184,7 @@
 }
 
 @utility icon-btn {
-  @apply inline-flex h-9 w-9 items-center justify-center rounded-lg border border-input bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground;
+  @apply inline-flex h-10 w-10 items-center justify-center rounded-lg border border-input bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground;
 }
 
 @utility input {
@@ -176,11 +204,11 @@
 }
 
 @utility page-title {
-  @apply text-lg font-semibold tracking-tight text-foreground;
+  @apply font-display text-xl font-semibold tracking-tight text-foreground;
 }
 
 @utility section-title {
-  @apply text-base font-semibold tracking-tight text-foreground;
+  @apply font-display text-lg font-semibold tracking-tight text-foreground;
 }
 
 /* ---------- Transition de thème : posée brièvement sur <html> au clic (voir useTheme) ---------- */

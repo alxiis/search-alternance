@@ -327,7 +327,8 @@ export interface FollowUpTask {
   jobId?: string
   /** Entreprise concernée par une relance de candidature spontanée. */
   companyId?: string
-  kind: 'followup' | 'interview' | 'prospect'
+  /** 'send' : candidature prête, sans date, à envoyer. */
+  kind: 'followup' | 'interview' | 'prospect' | 'send'
   dueDate: string
   label: string
   overdue: boolean

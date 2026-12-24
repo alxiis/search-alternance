@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AddJobModal } from '../components/AddJobModal'
+import { ContactMessageModal } from '../components/ContactsSection'
 import { ImportJsonModal } from '../components/ImportJsonModal'
 import { JobDetailsModal } from '../components/JobDetailsModal'
 import { LetterModal } from '../components/LetterModal'
@@ -23,6 +24,8 @@ interface UiApi {
   /** Prompt de CV adapté à une offre ; avec `previous`, prompt d'amélioration de ce CV. */
   tailorCv: (jobId: string, previous?: { cv: TailoredCv; report: AtsReport }) => void
   writeLetter: (jobId: string) => void
+  /** Prompt de message de relance pour une offre ; sans entreprise connue, ouvre la fiche. */
+  writeFollowUp: (jobId: string) => void
   searchCompanyJobs: (companyId: string) => void
   /** Prompt de recherche d'interlocuteurs dans une entreprise. */
   findContacts: (companyId: string) => void
@@ -37,6 +40,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [importTarget, setImportTarget] = useState<{ jobId?: string; companyId?: string } | null>(null)
   const [prompt, setPrompt] = useState<PromptResult | null>(null)
   const [letterJobId, setLetterJobId] = useState<string | null>(null)
+  const [followUpJobId, setFollowUpJobId] = useState<string | null>(null)
   const [pendingAnalyze, setPendingAnalyze] = useState<string | null>(null)
 
   const api = useMemo<UiApi>(() => {
@@ -80,6 +84,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
         })
       },
       writeLetter: setLetterJobId,
+      writeFollowUp(id) {
+        const job = data.jobs.find((j) => j.id === id)
+        if (data.companies.some((c) => c.id === job?.companyId)) setFollowUpJobId(id)
+        else setJobId(id)
+      },
       searchCompanyJobs(companyId) {
         const company = data.companies.find((c) => c.id === companyId)
         if (!company) return
@@ -112,6 +121,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, [pendingAnalyze, data.jobs, api])
 
+  const followUpJob = data.jobs.find((j) => j.id === followUpJobId)
+  const followUpCompany = data.companies.find((c) => c.id === followUpJob?.companyId)
+
   return (
     <UiContext.Provider value={api}>
       {children}
@@ -141,6 +153,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
         />
       )}
       {letterJobId && <LetterModal jobId={letterJobId} onClose={() => setLetterJobId(null)} onImport={() => setImportTarget({ jobId: letterJobId })} />}
+      {followUpJob && followUpCompany && (
+        <ContactMessageModal
+          company={followUpCompany}
+          contact={followUpCompany.contacts.find((c) => c.name === followUpJob.application.contact.name)}
+          initialKind="followup"
+          initialJobId={followUpJob.id}
+          onClose={() => setFollowUpJobId(null)}
+        />
+      )}
       {prompt && <PromptModal result={prompt} onClose={() => setPrompt(null)} onImport={() => setImportTarget({ jobId: prompt.jobId, companyId: prompt.companyId })} />}
       {importTarget && <ImportJsonModal targetJobId={importTarget.jobId} targetCompanyId={importTarget.companyId} onClose={() => setImportTarget(null)} />}
     </UiContext.Provider>

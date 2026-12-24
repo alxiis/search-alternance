@@ -1,10 +1,10 @@
 import { CLOSED_STATUSES, PROSPECT_WAITING } from '../data/constants'
 import type { Company, FollowUpTask, JobOffer } from '../types'
-import { today } from './dates'
+import { addDays, today } from './dates'
+
 
 /** Relances (offres et candidatures spontanées) et entretiens à venir, triés par date. */
-export function buildTasks(jobs: JobOffer[], companies: Company[] = []): FollowUpTask[] {
-  const now = today()
+export function buildTasks(jobs: JobOffer[], companies: Company[] = [], now = today()): FollowUpTask[] {
   const tasks: FollowUpTask[] = []
   for (const job of jobs) {
     if (CLOSED_STATUSES.includes(job.status)) continue
@@ -21,4 +21,12 @@ export function buildTasks(jobs: JobOffer[], companies: Company[] = []): FollowU
     tasks.push({ companyId: company.id, kind: 'prospect', dueDate: company.followUpDate, label: 'Relance de candidature spontanée', overdue: company.followUpDate < now })
   }
   return tasks.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+}
+
+/** Modifications à enregistrer sur une offre une fois la relance envoyée : l'échange est daté et la suivante programmée. */
+export function followUpDone(job: JobOffer, followUpDays: number, now = today()): Partial<JobOffer> {
+  return {
+    status: job.status === 'followup' ? 'applied' : job.status,
+    application: { ...job.application, lastContactAt: now, followUpDate: addDays(now, followUpDays) },
+  }
 }

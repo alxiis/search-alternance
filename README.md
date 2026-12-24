@@ -49,18 +49,19 @@ Le site est marqué `noindex`. Attention : une page GitHub Pages est **publique*
    - **Repérer des employeurs** : liens vers l'Apec, HelloWork, Indeed et France Travail pour une technologie ou un mot-clé de vos critères, **sans** le filtre alternance. Une entreprise qui recrute sur Zabbix ou Ansible l'utilise sans doute : c'est une piste de candidature spontanée, même si elle ne publie aucune alternance. LinkedIn n'y figure pas : hors connexion, il ignore le mot cherché.
 4. Dans Claude Pro, collez le prompt dans une conversation où la recherche web est activée. Claude termine sa réponse par un bloc JSON.
 5. **Importer résultat Claude** (bouton en haut de page) : collez toute la réponse (le JSON est détecté automatiquement), ou le seul bloc JSON, ou chargez un fichier `.json`. Un aperçu permet de cocher ce qui est importé ; les doublons sont signalés.
-6. **Offres** : tableau avec recherche, filtres, tri, pagination. Le statut se change directement dans le tableau. **Kanban** : glissez-déposez entre colonnes (sauvegarde automatique).
-7. **Ajouter une offre**, de deux façons :
+6. **Accueil** : ce qu'il y a à faire aujourd'hui (relances dues ou en retard, candidatures prêtes à envoyer, entretiens), puis les six jours suivants avec les jours fériés. « Relance faite » date l'échange et programme la relance suivante.
+7. **Offres** : liste triée par prochaine échéance, avec recherche, filtres, tri et pagination. Quatre raccourcis filtrent la liste (toutes, à traiter aujourd'hui, en entretien, à analyser). Sur un écran d'au moins 1280 px, l'offre choisie s'affiche à droite de la liste, et les flèches haut et bas passent de l'une à l'autre ; en dessous, elle s'ouvre dans une fenêtre. L'étape se change directement dans la liste. **Kanban** : glissez-déposez entre colonnes (sauvegarde automatique).
+8. **Ajouter une offre**, de deux façons :
    - **Bouton de capture** (le plus rapide) : dans *Recherche Claude*, glissez le bouton « Suivi Alternance » dans votre barre de favoris. Sur la page d'une offre, cliquez sur ce favori : l'offre s'ouvre dans l'application, déjà remplie (poste, entreprise, lieu, contrat, dates de publication et d'expiration, salaire, compétences, description). Vous confirmez, elle est ajoutée.
    - **À la main** : collez l'URL, cliquez *Ajouter* (ou *Ajouter et analyser*).
 
    L'application n'essaie **jamais** de lire elle-même la page d'une offre : le favori lui transmet ce que la page affiche déjà dans votre navigateur.
-8. **Analyser avec Claude** sur une offre → prompt (profil + offre + entreprise) → Claude renvoie analyse, score 0-100, lettre → *Importer le résultat* depuis la fiche : l'offre est mise à jour (score, explication, lettre).
-9. **CV adapté** : voir la section dédiée ci-dessous.
-10. **Générer ma lettre** : choisissez les formats (lettre complète, courte, email, message LinkedIn) et copiez le prompt. Importez la réponse : les textes sont conservés dans l'onglet *Lettres* de l'offre.
-11. **Prospection** : cherchez dans le registre officiel les entreprises d'un secteur, d'une zone (rayon de 5 à 50 km autour d'une ville, département ou commune) et d'une taille données, puis ajoutez celles qui vous intéressent. Chaque entreprise suit alors son propre parcours de candidature spontanée (*À contacter → Contactée → À relancer → Échange en cours / Sans suite*), avec une date de relance qui remonte sur le tableau de bord.
-12. **Contacts** : la fiche d'une entreprise tient un carnet de contacts (fonction, coordonnées, source, historique daté des échanges). Elle propose des recherches pré-remplies pour trouver un recruteur, le responsable de l'équipe ou un ancien de votre école, un prompt *Trouver des interlocuteurs* dont le résultat s'importe, et un prompt de message (candidature spontanée, prise de contact, relance, remerciement). Noter un premier échange fait passer l'entreprise en « Contactée ».
-13. **Suivi** : dans la fiche d'une offre, onglet *Suivi* (dates, contact RH, prochaine action). Passer une offre en « Postulé » fixe la date de candidature et une relance (7 jours par défaut, réglable dans *Données*). Les relances en retard et les entretiens à venir apparaissent sur le tableau de bord.
+9. **Analyser avec Claude** sur une offre → prompt (profil + offre + entreprise) → Claude renvoie analyse, score 0-100, lettre → *Importer le résultat* depuis la fiche : l'offre est mise à jour (score, explication, lettre).
+10. **CV adapté** : voir la section dédiée ci-dessous.
+11. **Générer ma lettre** : choisissez les formats (lettre complète, courte, email, message LinkedIn) et copiez le prompt. Importez la réponse : les textes sont conservés dans l'onglet *Lettres* de l'offre.
+12. **Prospection** : cherchez dans le registre officiel les entreprises d'un secteur, d'une zone (rayon de 5 à 50 km autour d'une ville, département ou commune) et d'une taille données, puis ajoutez celles qui vous intéressent. Chaque entreprise suit alors son propre parcours de candidature spontanée (*À contacter → Contactée → À relancer → Échange en cours / Sans suite*), avec une date de relance qui remonte sur l'accueil.
+13. **Contacts** : la fiche d'une entreprise tient un carnet de contacts (fonction, coordonnées, source, historique daté des échanges). Elle propose des recherches pré-remplies pour trouver un recruteur, le responsable de l'équipe ou un ancien de votre école, un prompt *Trouver des interlocuteurs* dont le résultat s'importe, et un prompt de message (candidature spontanée, prise de contact, relance, remerciement). Noter un premier échange fait passer l'entreprise en « Contactée ».
+14. **Suivi** : dans la fiche d'une offre, onglet *Suivi* (dates, contact RH, prochaine action). Passer une offre en « Postulé » fixe la date de candidature et une relance (7 jours par défaut, réglable dans *Données*). Les relances en retard et les entretiens à venir apparaissent sur l'accueil.
 
 Le score de compatibilité est **toujours fourni par Claude** puis importé ; l'application ne le calcule pas. Une recherche donne une **estimation rapide** par offre (affichée « ≈ 84/100 », bordure en pointillés) qui sert à trier les résultats ; l'analyse détaillée la remplace par le score définitif. Sans l'un ni l'autre, l'offre affiche « Non analysé ».
 
@@ -99,7 +100,8 @@ Un nouvel import remplace le CV de l'offre et incrémente son numéro de version
 - Bouton soleil / lune dans l'en-tête ; réglage à trois états (Jour, Nuit, Système) dans *Données → Apparence*.
 - Sans choix enregistré, le thème de l'appareil est suivi (y compris en direct si l'appareil change). Un choix manuel est mémorisé dans `localStorage` (clé `suivi-alternance:theme`).
 - Un petit script dans `index.html` applique le thème avant le premier rendu : pas de clignotement.
-- Les couleurs passent par des variables CSS sémantiques (`--background`, `--foreground`, `--card`, `--muted`, `--border`, `--primary`, `--accent`, `--danger`, `--success`, `--warning`…) définies dans `src/index.css` pour `:root` et `:root.dark`, puis exposées à Tailwind (`bg-card`, `text-muted-foreground`, `border-border`…). Les teintes de badges (statuts, scores) sont dans `src/data/tones.ts`.
+- Les couleurs passent par des variables CSS sémantiques (`--background`, `--foreground`, `--card`, `--muted`, `--border`, `--primary`, `--accent`, `--danger`, `--success`, `--warning`, `--nav` pour le menu, `--today` pour la journée en cours…) définies dans `src/index.css` pour `:root` et `:root.dark`, puis exposées à Tailwind (`bg-card`, `text-muted-foreground`, `border-border`…). Les teintes de badges (statuts, scores) sont dans `src/data/tones.ts`.
+- Les polices (Bricolage Grotesque pour les titres, Instrument Sans pour le texte) sont livrées avec le site par les paquets `@fontsource-variable` : aucun appel à Google Fonts.
 - Les animations (changement de thème, ouverture des modales) sont désactivées si le système demande `prefers-reduced-motion`.
 
 ## Stockage local et confidentialité
@@ -241,13 +243,13 @@ Tous les prompts sont dans `src/prompts/` et se modifient facilement :
 
 ```
 src/
-  components/  Sidebar, Header, StatCard, JobTable, JobCard, KanbanBoard, CompanyTable, SearchFilters,
+  components/  Sidebar, Header, StatCard, WeekStrip (semaine de l'accueil), JobTable, JobPanel (détail), JobCard, KanbanBoard, CompanyTable, SearchFilters,
                ProfileForm, SearchCriteriaForm, PromptModal, ImportJsonModal, JobDetailsModal,
                StatusBadge, ScoreBadge, EmptyState, ConfirmDialog, Toast, ContactsSection,
                ProspectStatusSelect, BookmarkletInstall, …
   pages/       Dashboard, Profile, Criteria, Search, Prospection, Capture, Jobs, Kanban, Companies,
                CompanyDetail, Data
-  hooks/       useStore (état + persistance), useToast, useUi (modales globales), useAutosave, useDraft
+  hooks/       useStore (état + persistance), useToast, useUi (modales globales), useJobActions (gestes rapides), useAutosave, useDraft
   lib/         db.ts (IndexedDB + migrations), factories.ts, clipboard.ts
   services/    storage.ts, claudeParser.ts, claudeImport.ts, backup.ts,
                tabSync.ts (synchronisation des onglets), capture.ts (bouton de capture), companyDirectory.ts (registre des entreprises, API Géo),
@@ -255,7 +257,7 @@ src/
   prompts/     modèles de prompts
   types/       Profile, SearchCriteria, Company, JobOffer, Application, ClaudeAnalysis, PromptResult,
                FollowUpTask, AppSettings, …
-  utils/       dates, url, dedupe, csv, tasks, jobFilters, jobBoards, peopleSearch, contacts, availability, ats, text,
+  utils/       dates, url, dedupe, csv, tasks, week (semaine et échéances), jobFilters, jobBoards, peopleSearch, contacts, availability, ats, text,
                textSearch (recherche), privacy (coordonnées), schools (écoles)
   data/        constantes (statuts…), données de démonstration, sectors.ts : secteurs proposés
                en prospection (codes NAF) et tranches d'effectif, titleFamilies.ts : intitulés suggérés
