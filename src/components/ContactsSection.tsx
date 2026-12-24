@@ -81,10 +81,10 @@ function EventForm({ onAdd, onCancel }: { onAdd: (e: ContactEvent) => void; onCa
 }
 
 /** Prompt de message (candidature spontanée, prise de contact, relance, remerciement) : la réponse est un texte à copier. */
-export function ContactMessageModal({ company, contact, initialKind = 'first', onClose }: { company: Company; contact?: Contact; initialKind?: MessageKind; onClose: () => void }) {
+export function ContactMessageModal({ company, contact, initialKind = 'first', initialJobId = '', onClose }: { company: Company; contact?: Contact; initialKind?: MessageKind; initialJobId?: string; onClose: () => void }) {
   const { data } = useStore()
   const [kind, setKind] = useState<MessageKind>(initialKind)
-  const [jobId, setJobId] = useState('')
+  const [jobId, setJobId] = useState(initialJobId)
   const [extra, setExtra] = useState('')
   const jobs = data.jobs.filter((j) => j.companyId === company.id)
   const job = jobs.find((j) => j.id === jobId)

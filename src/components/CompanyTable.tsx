@@ -24,7 +24,7 @@ export function CompanyTable({ companies, jobs }: { companies: Company[]; jobs: 
     <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[1100px] text-sm">
-          <thead className="border-b border-border bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <thead className="border-b border-border text-sm text-muted-foreground">
             <tr>
               {['Entreprise', 'Prospection', 'Secteur', 'Lieu', 'Site', 'Recrutement', 'Contacts', 'Offres', 'Candidatures', 'Dernière recherche', 'Notes'].map((h) => (
                 <th key={h} scope="col" className="px-3 py-2.5 text-left">{h}</th>

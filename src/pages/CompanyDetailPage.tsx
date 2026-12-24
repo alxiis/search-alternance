@@ -136,7 +136,7 @@ function ProspectCard({ company }: { company: Company }) {
               {[7, 14, 30].map((d) => <button key={d} className="btn-secondary btn-sm" onClick={() => patch({ followUpDate: addDays(today(), d) })}>{d} jours</button>)}
               {company.followUpDate && <button className="btn-ghost btn-sm" onClick={() => patch({ followUpDate: null })}>Effacer</button>}
             </div>
-            {company.followUpDate && <p className={cn('hint', late && 'font-semibold text-danger')}>{late ? 'Relance à faire.' : waiting ? 'Elle apparaîtra sur le tableau de bord.' : 'Affichée sur le tableau de bord quand l’entreprise est « Contactée » ou « À relancer ».'}</p>}
+            {company.followUpDate && <p className={cn('hint', late && 'font-semibold text-danger')}>{late ? 'Relance à faire.' : waiting ? 'Elle apparaîtra sur l’accueil.' : 'Affichée sur l’accueil quand l’entreprise est « Contactée » ou « À relancer ».'}</p>}
           </div>
         </div>
       )}

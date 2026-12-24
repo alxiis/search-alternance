@@ -43,3 +43,20 @@ describe('recherche dans les offres', () => {
     expect(search('c++')).toEqual(['Développeur C++'])
   })
 })
+
+describe('raccourcis de la page Offres', () => {
+  const list: JobOffer[] = [
+    { ...job('à analyser'), status: 'to_analyze' },
+    { ...job('prête'), status: 'prepared' },
+    { ...job('entretien'), status: 'second_interview' },
+    { ...job('refus'), status: 'rejected' },
+  ]
+  const focus = (f: 'todo' | 'interview' | 'analyze' | '') => filterJobs(list, [], { ...NO_FILTERS, focus: f }).map((j) => j.title)
+
+  test('chaque raccourci garde les offres de son étape', () => {
+    expect(focus('')).toHaveLength(4)
+    expect(focus('todo')).toEqual(['prête'])
+    expect(focus('interview')).toEqual(['entretien'])
+    expect(focus('analyze')).toEqual(['à analyser'])
+  })
+})

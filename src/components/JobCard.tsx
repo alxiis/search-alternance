@@ -16,7 +16,7 @@ interface Props {
 export function JobCard({ job, companyName }: Props) {
   const { openJob, analyzeJob } = useUi()
   return (
-    <article className="card p-4">
+    <article className="card min-w-0 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-muted-foreground">{companyName || 'Entreprise inconnue'}</p>
@@ -36,9 +36,9 @@ export function JobCard({ job, companyName }: Props) {
         <span>Ajoutée le {formatShortDate(job.discoveredAt)}</span>
         {job.application.followUpDate && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3 w-3" aria-hidden />Relance {formatShortDate(job.application.followUpDate)}</span>}
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <StatusSelect job={job} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a
             className="btn-secondary btn-sm"
             href={job.url || offerSearchUrl(job, companyName ?? '')}
