@@ -61,7 +61,12 @@ Le site est marqué `noindex`. Attention : une page GitHub Pages est **publique*
 11. **Générer ma lettre** : choisissez les formats (lettre complète, courte, email, message LinkedIn) et copiez le prompt. Importez la réponse : les textes sont conservés dans l'onglet *Lettres* de l'offre.
 12. **Prospection** : cherchez dans le registre officiel les entreprises d'un secteur, d'une zone (rayon de 5 à 50 km autour d'une ville, département ou commune) et d'une taille données, puis ajoutez celles qui vous intéressent. Chaque entreprise suit alors son propre parcours de candidature spontanée (*À contacter → Contactée → À relancer → Échange en cours / Sans suite*), avec une date de relance qui remonte sur l'accueil.
 13. **Contacts** : la fiche d'une entreprise tient un carnet de contacts (fonction, coordonnées, source, historique daté des échanges). Elle propose des recherches pré-remplies pour trouver un recruteur, le responsable de l'équipe ou un ancien de votre école, un prompt *Trouver des interlocuteurs* dont le résultat s'importe, et un prompt de message (candidature spontanée, prise de contact, relance, remerciement). Noter un premier échange fait passer l'entreprise en « Contactée ».
-14. **Suivi** : dans la fiche d'une offre, onglet *Suivi* (dates, contact RH, prochaine action). Passer une offre en « Postulé » fixe la date de candidature et une relance (7 jours par défaut, réglable dans *Données*). Les relances en retard et les entretiens à venir apparaissent sur l'accueil.
+14. **Un CV par entreprise, en un prompt** : dans *Entreprises*, le bouton *Copier le prompt pour Claude* copie les consignes et toutes les informations de vos entreprises : fiche, contacts, échanges, offres et suivi. Collez-le dans une nouvelle conversation Claude et joignez votre CV original. Claude prépare un CV en PDF par entreprise et un tableau récapitulatif, sans rien ajouter qui ne soit pas dans votre CV.
+    - **Quelles entreprises** : celles de la liste affichée (recherche et filtre compris), ou seulement celles que vous cochez. Le compteur indique combien le prompt en contient.
+    - **Exclure les déjà traitées** : retire de la liste et du prompt les entreprises contactées ou sans suite, et celles dont une candidature est prête ou envoyée. Une entreprise dont une offre attend encore n'est jamais exclue.
+    - **Prompt trop long** : au-delà de 45 000 caractères, l'application propose plusieurs prompts. Chacun reprend les consignes et des entreprises entières. Le découpage est aussi proposé à partir de 11 entreprises.
+    - Les CV et lettres déjà générés dans le site sont signalés sans leur texte : Claude doit partir de votre CV original.
+15. **Suivi** : dans la fiche d'une offre, onglet *Suivi* (dates, contact RH, prochaine action). Passer une offre en « Postulé » fixe la date de candidature et une relance (7 jours par défaut, réglable dans *Données*). Les relances en retard et les entretiens à venir apparaissent sur l'accueil.
 
 Le score de compatibilité est **toujours fourni par Claude** puis importé ; l'application ne le calcule pas. Une recherche donne une **estimation rapide** par offre (affichée « ≈ 84/100 », bordure en pointillés) qui sert à trier les résultats ; l'analyse détaillée la remplace par le score définitif. Sans l'un ni l'autre, l'offre affiche « Non analysé ».
 
@@ -110,6 +115,7 @@ Un nouvel import remplace le CV de l'offre et incrémente son numéro de version
 - Sauvegarde automatique à chaque modification (formulaires : après ~0,7 s d'inactivité, ou aussitôt si vous quittez la page).
 - **Plusieurs onglets** : une modification faite dans un onglet (une offre capturée, par exemple) apparaît aussitôt dans les autres.
 - **Coordonnées dans les prompts** : e-mails, numéros de téléphone français et adresses postales sont retirés de tous les textes libres du profil (CV, lettre, expériences, projets, informations complémentaires), ainsi que l'e-mail et le téléphone saisis dans le profil. Votre nom, votre ville et vos liens LinkedIn, GitHub et portfolio restent. La détection repose sur des formats courants : relisez le prompt si votre CV contient une adresse inhabituelle.
+- **Coordonnées de vos contacts** : le prompt de la page *Entreprises* contient leurs e-mails, téléphones et profils LinkedIn, nécessaires au tableau récapitulatif. Les autres prompts ne reprennent que leur nom, leur fonction et vos notes. Comme eux, il ne part que si vous le collez vous-même dans Claude.
 - **Données abîmées** : un champ absent ou du mauvais type prend sa valeur par défaut au lieu de bloquer l'affichage. Si une page échoue malgré tout, un message le dit et mène à la sauvegarde.
 - Les liens sortants (bouton « Ouvrir Claude », dont l'adresse est modifiable dans *Recherche Claude*, liens vers les sites d'emploi, recherches de personnes, page d'une offre) ouvrent simplement un onglet quand vous cliquez.
 - **Correcteur orthographique** : le bouton *Orthographe* d'un CV adapté envoie son texte à l'API publique de LanguageTool (`api.languagetool.org`, LanguageTool GmbH, Allemagne). Le texte du CV ne contient ni votre nom ni vos coordonnées, ajoutés depuis le profil à l'affichage. Limites du service gratuit : 20 vérifications par minute.
@@ -235,6 +241,7 @@ Tous les prompts sont dans `src/prompts/` et se modifient facilement :
 | `generateCoverLetter.ts` | lettre, version courte, email, LinkedIn |
 | `findContacts.ts` | recherche des interlocuteurs d'une entreprise (informations professionnelles publiées uniquement, aucune adresse devinée) |
 | `tailorCv.ts` | CV adapté à une offre, et prompt d'amélioration à partir du CV actuel et de son rapport ATS |
+| `companyCvs.ts` | un CV par entreprise : consignes, toutes les informations des entreprises retenues, et découpage en plusieurs prompts (réponse en PDF, sans JSON) |
 | `contactMessage.ts` | message à une personne : candidature spontanée, prise de contact, relance, remerciement (réponse en texte, sans JSON) |
 | `schemas.ts` | schémas JSON et règles communes (pas d'invention, sources, dates), et `SEARCH_METHOD` : la méthode de recherche d'alternance (vocabulaire à varier, sites à consulter, annonce d'origine, contrôles par offre) |
 | `format.ts` | conversion profil / critères / offre / entreprise en texte, liste de ce qui est déjà suivi, date du jour |
@@ -243,13 +250,13 @@ Tous les prompts sont dans `src/prompts/` et se modifient facilement :
 
 ```
 src/
-  components/  Sidebar, Header, StatCard, WeekStrip (semaine de l'accueil), JobTable, JobPanel (détail), JobCard, KanbanBoard, CompanyTable, SearchFilters,
+  components/  Sidebar, Header, StatCard, WeekStrip (semaine de l'accueil), JobTable, JobPanel (détail), JobCard, KanbanBoard, CompanyTable, CompanyPromptBar et CompanyPromptParts (prompt des entreprises), SearchFilters,
                ProfileForm, SearchCriteriaForm, PromptModal, ImportJsonModal, JobDetailsModal,
                StatusBadge, ScoreBadge, EmptyState, ConfirmDialog, Toast, ContactsSection,
                ProspectStatusSelect, BookmarkletInstall, …
   pages/       Dashboard, Profile, Criteria, Search, Prospection, Capture, Jobs, Kanban, Companies,
                CompanyDetail, Data
-  hooks/       useStore (état + persistance), useToast, useUi (modales globales), useJobActions (gestes rapides), useAutosave, useDraft
+  hooks/       useStore (état + persistance), useToast, useUi (modales globales), useJobActions (gestes rapides), useCopyPrompt, useAutosave, useDraft
   lib/         db.ts (IndexedDB + migrations), factories.ts, clipboard.ts
   services/    storage.ts, claudeParser.ts, claudeImport.ts, backup.ts,
                tabSync.ts (synchronisation des onglets), capture.ts (bouton de capture), companyDirectory.ts (registre des entreprises, API Géo),
@@ -257,7 +264,7 @@ src/
   prompts/     modèles de prompts
   types/       Profile, SearchCriteria, Company, JobOffer, Application, ClaudeAnalysis, PromptResult,
                FollowUpTask, AppSettings, …
-  utils/       dates, url, dedupe, csv, tasks, week (semaine et échéances), jobFilters, jobBoards, peopleSearch, contacts, availability, ats, text,
+  utils/       dates, url, dedupe, csv, tasks, week (semaine et échéances), jobFilters, jobBoards, peopleSearch, contacts, companies (entreprise déjà traitée), availability, ats, text,
                textSearch (recherche), privacy (coordonnées), schools (écoles)
   data/        constantes (statuts…), données de démonstration, sectors.ts : secteurs proposés
                en prospection (codes NAF) et tranches d'effectif, titleFamilies.ts : intitulés suggérés
@@ -274,4 +281,6 @@ src/
 - Les recherches de personnes ouvrent LinkedIn ou Google : l'application ne lit pas les résultats, c'est à vous d'ajouter le contact retenu.
 - Le score ATS est une estimation (voir *CV adapté*) : un logiciel de tri précis peut noter autrement. L'extraction du CV PDF ne fonctionne que si le PDF contient du texte (pas un scan) ; une mise en page en colonnes peut mélanger des lignes.
 - Les bibliothèques Word (`docx`) et PDF (`pdfjs-dist`) ne sont chargées qu'à leur première utilisation.
+- Claude ne publie pas de longueur maximale par message. Le seuil de 45 000 caractères (`MAX_PROMPT_CHARS` dans `src/prompts/companyCvs.ts`) est une marge de prudence, et les 10 entreprises conseillées par prompt une estimation. Le prompt des entreprises se termine par « Fin des données » et demande à Claude de signaler si cette ligne manque.
+- Des utilisateurs ont signalé que Claude ne lisait pas un long texte collé, affiché comme une pièce jointe. Si cela arrive, collez-le sans mise en forme (Ctrl + Maj + V).
 - Les données sont liées à un navigateur : passez par l'export/import JSON pour changer d'appareil.

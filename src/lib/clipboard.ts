@@ -7,6 +7,7 @@ export async function copyText(text: string): Promise<boolean> {
     return true
   } catch {
     // Repli pour les contextes sans API Clipboard (http, permissions refusées).
+    const focused = document.activeElement
     const area = document.createElement('textarea')
     area.value = text
     area.style.position = 'fixed'
@@ -19,6 +20,7 @@ export async function copyText(text: string): Promise<boolean> {
       return false
     } finally {
       area.remove()
+      if (focused instanceof HTMLElement) focused.focus()
     }
   }
 }
