@@ -2,7 +2,8 @@ import type { Company, JobOffer } from '../types'
 import { emptyCompany, emptyJob } from '../lib/factories'
 import { companyKey, findCompanyByName, findDuplicateJob, type DuplicateReason } from '../utils/dedupe'
 import { nowIso, today } from '../utils/dates'
-import { unique } from '../utils/text'
+import { termKey, unique } from '../utils/text'
+import { mergeContacts } from '../utils/contacts'
 import type { ParsedPayload, RawCompany, RawJob } from './claudeParser'
 
 export interface CompanyImportItem {
@@ -10,6 +11,8 @@ export interface CompanyImportItem {
   kind: 'company'
   raw: RawCompany
   existingId: string | null
+  /** Vrai si la correspondance vient de l'entreprise ciblée par le prompt, et non de son nom. */
+  isTarget: boolean
   selected: boolean
 }
 
@@ -30,6 +33,8 @@ export interface ImportContext {
   companies: Company[]
   jobs: JobOffer[]
   targetJobId?: string
+  /** Entreprise depuis laquelle le prompt a été lancé : la réponse lui est rattachée même sous un autre nom. */
+  targetCompanyId?: string
 }
 
 export interface ImportResult {
@@ -40,7 +45,7 @@ export interface ImportResult {
 }
 
 const blankCompany = (name: string): RawCompany => ({
-  name, sector: '', location: '', website: '', careersUrl: '', description: '', compatibilityReasons: [], sources: [], notes: '',
+  name, sector: '', location: '', website: '', careersUrl: '', description: '', compatibilityReasons: [], sources: [], notes: '', contacts: [],
 })
 
 const blankJob = (companyName: string, patch: Partial<RawJob>): RawJob => ({
@@ -61,10 +66,12 @@ const blankJob = (companyName: string, patch: Partial<RawJob>): RawJob => ({
   studyLevel: '',
   matchScore: null,
   matchReasons: [],
+  expiresAt: null,
   verifiedAt: null,
   availability: '',
   analysis: null,
   coverLetters: null,
+  cv: null,
   ...patch,
 })
 
@@ -76,18 +83,23 @@ export function buildImportPlan(payload: ParsedPayload, ctx: ImportContext): Imp
     const k = companyKey(j.companyName)
     if (k && !known.has(k)) known.set(k, blankCompany(j.companyName))
   }
+  // L'entreprise visée par le prompt : celle de la clé « company », ou la seule entreprise de la réponse.
+  const targetCompany = ctx.targetCompanyId ? ctx.companies.find((c) => c.id === ctx.targetCompanyId) : undefined
+  const primaryCompany = payload.hasPrimaryCompany || payload.companies.length === 1 ? payload.companies[0] : undefined
   known.forEach((raw, k) => {
-    const existing = findCompanyByName(raw.name, ctx.companies)
-    items.push({ key: `company:${k}`, kind: 'company', raw, existingId: existing?.id ?? null, selected: true })
+    const forced = targetCompany && raw === primaryCompany ? targetCompany : null
+    const existing = forced ?? findCompanyByName(raw.name, ctx.companies)
+    items.push({ key: `company:${k}`, kind: 'company', raw, existingId: existing?.id ?? null, isTarget: Boolean(forced), selected: true })
   })
 
   const jobs = [...payload.jobs]
-  if ((payload.loneAnalysis || payload.loneLetters) && ctx.targetJobId) {
-    jobs.push(blankJob('', { analysis: payload.loneAnalysis, coverLetters: payload.loneLetters }))
+  const hasLone = Boolean(payload.loneAnalysis || payload.loneLetters || payload.loneCv)
+  if (hasLone && ctx.targetJobId) {
+    jobs.push(blankJob('', { analysis: payload.loneAnalysis, coverLetters: payload.loneLetters, cv: payload.loneCv }))
   }
   const loneIndex = jobs.length - 1
   const target = ctx.targetJobId ? ctx.jobs.find((j) => j.id === ctx.targetJobId) : undefined
-  const targetIndex = payload.primaryJobIndex ?? (payload.loneAnalysis || payload.loneLetters ? loneIndex : null)
+  const targetIndex = payload.primaryJobIndex ?? (hasLone ? loneIndex : null)
 
   jobs.forEach((raw, i) => {
     const forced = target && i === targetIndex ? target : null
@@ -119,6 +131,7 @@ function mergeCompany(base: Company, raw: RawCompany): Company {
     careersUrl: fill(base.careersUrl, raw.careersUrl),
     description: fill(base.description, raw.description),
     notes: fill(base.notes, raw.notes),
+    contacts: mergeContacts(base.contacts, raw.contacts),
     compatibilityReasons: unique([...base.compatibilityReasons, ...raw.compatibilityReasons]),
     sources: unique([...base.sources, ...raw.sources]),
     updatedAt: nowIso(),
@@ -148,6 +161,7 @@ function mergeJob(base: JobOffer, raw: RawJob, companyId: string | null): JobOff
     rhythm: fill(base.rhythm, raw.rhythm),
     studyLevel: fill(base.studyLevel, raw.studyLevel),
     matchReasons: base.matchReasons.length ? base.matchReasons : raw.matchReasons,
+    expiresAt: base.expiresAt ?? raw.expiresAt,
     verifiedAt: fresher ? verifiedAt : base.verifiedAt,
     availability: fresher && raw.availability ? raw.availability : base.availability,
     publishedAt: base.publishedAt ?? raw.publishedAt,
@@ -156,6 +170,18 @@ function mergeJob(base: JobOffer, raw: RawJob, companyId: string | null): JobOff
     analysis,
     compatibilityScore: score,
     coverLetters: raw.coverLetters ?? base.coverLetters,
+    // Un nouveau CV remplace l'ancien ; son numéro de version suit celui du précédent.
+    // Les mots-clés de l'offre déjà connus (dont ceux ajoutés à la main) sont conservés même si Claude les omet.
+    cv: raw.cv
+      ? {
+          ...raw.cv,
+          keywords: [
+            ...raw.cv.keywords,
+            ...(base.cv?.keywords ?? []).filter((k) => !raw.cv?.keywords.some((n) => termKey(n.term) === termKey(k.term))),
+          ],
+          revision: (base.cv?.revision ?? 0) + 1,
+        }
+      : base.cv,
     status: base.status === 'to_analyze' && analysed ? 'to_apply' : base.status,
     lastActionAt: today(),
     updatedAt: nowIso(),
@@ -175,12 +201,19 @@ export function applyImportPlan(items: ImportItem[], ctx: ImportContext): Import
   const result: ImportResult = { companies: [], jobs: [], created: { companies: 0, jobs: 0 }, updated: { companies: 0, jobs: 0 } }
 
   const rawByName = new Map<string, RawCompany>()
-  for (const it of items) if (it.kind === 'company') rawByName.set(companyKey(it.raw.name), it.raw)
+  // Entreprises rattachées d'office à l'entreprise ciblée, quel que soit le nom donné par Claude.
+  const forcedByName = new Map<string, string>()
+  for (const it of items) {
+    if (it.kind !== 'company') continue
+    rawByName.set(companyKey(it.raw.name), it.raw)
+    if (it.isTarget && it.existingId) forcedByName.set(companyKey(it.raw.name), it.existingId)
+  }
 
   const ensureCompany = (name: string, count: boolean): string | null => {
     if (!name.trim()) return null
     const raw = rawByName.get(companyKey(name)) ?? blankCompany(name)
-    const existing = findCompanyByName(name, [...companies.values()])
+    const forcedId = forcedByName.get(companyKey(name))
+    const existing = (forcedId ? companies.get(forcedId) : undefined) ?? findCompanyByName(name, [...companies.values()])
     if (existing) {
       if (count && !touchedCompanies.has(existing.id)) result.updated.companies++
       companies.set(existing.id, mergeCompany(existing, raw))

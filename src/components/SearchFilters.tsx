@@ -43,8 +43,8 @@ export function SearchFilters({ filters, companies, onChange }: Props) {
         <input type="checkbox" className="h-4 w-4 rounded border-input accent-[var(--primary)]" checked={filters.hideExpired} onChange={(e) => set('hideExpired', e.target.checked)} />
         Masquer les expirées
       </label>
-      {hasActiveFilters(filters) && (
-        <button className="btn-ghost btn-sm" onClick={() => onChange(NO_FILTERS)}><X className="h-3.5 w-3.5" aria-hidden /> Réinitialiser</button>
+      {hasActiveFilters({ ...filters, focus: NO_FILTERS.focus }) && (
+        <button className="btn-ghost btn-sm" onClick={() => onChange({ ...NO_FILTERS, focus: filters.focus })}><X className="h-3.5 w-3.5" aria-hidden /> Réinitialiser</button>
       )}
     </div>
   )

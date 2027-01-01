@@ -25,6 +25,7 @@ const JOB_LINES = [
   `"rhythm": "Rythme d'alternance annoncé, sinon vide"`,
   `"studyLevel": "Niveau d'études préparé ou demandé (ex. Bac+3), sinon vide"`,
   `"source": "Site où l'offre a été vue"`,
+  `"expiresAt": "Date limite de candidature annoncée (YYYY-MM-DD), sinon null"`,
   `"verifiedAt": "YYYY-MM-DD (jour où tu as ouvert la page)"`,
   `"availability": "open | expired | doubtful"`,
 ]
@@ -90,6 +91,71 @@ export const ANALYSIS_SCHEMA = obj([
   `"jobs": ${arrayOf(obj([`"companyName": "Nom de l'entreprise"`, ...JOB_LINES, ...MATCH_LINES]))}`,
 ])
 
+const CONTACT_LINES = [
+  `"name": "Prénom Nom"`,
+  `"role": "Fonction exacte dans l'entreprise"`,
+  `"email": "Adresse professionnelle publiée, sinon vide"`,
+  `"phone": "Téléphone professionnel publié, sinon vide"`,
+  `"linkedin": "URL du profil LinkedIn public, sinon vide"`,
+  `"source": "URL de la page où tu as trouvé cette personne"`,
+  `"notes": "Pourquoi la contacter, et par quel canal"`,
+]
+
+/** Recherche d'interlocuteurs : les contacts sont rattachés à l'entreprise sous la clé "company". */
+export const CONTACTS_SCHEMA = obj([
+  `"schemaVersion": 1`,
+  `"company": ${obj([
+    `"name": "Nom officiel"`,
+    `"website": "https://site-officiel"`,
+    `"careersUrl": "URL de la page recrutement, sinon vide"`,
+    `"notes": "Canal de candidature spontanée recommandé (formulaire, adresse générique de recrutement), sinon vide"`,
+    `"sources": ["URL des sources consultées"]`,
+    `"contacts": ${arrayOf(obj(CONTACT_LINES))}`,
+  ])}`,
+])
+
+const CV_LINES = [
+  `"headline": "Titre sous le nom, reprenant l'intitulé de l'offre (ex. Alternant développeur web full-stack)"`,
+  `"summary": "Résumé de 2 à 4 phrases orienté vers l'offre"`,
+  `"skills": ${arrayOf(obj([`"label": "Nom de la rubrique (ex. Langages, Outils, Méthodes)"`, `"items": ["Compétence"]`]))}`,
+  `"experiences": ${arrayOf(obj([
+    `"title": "Intitulé du poste occupé"`,
+    `"organization": "Entreprise ou structure"`,
+    `"location": "Ville"`,
+    `"start": "MM/AAAA"`,
+    `"end": "MM/AAAA ou Aujourd'hui"`,
+    `"bullets": ["Action concrète, avec résultat s'il est connu"]`,
+  ]))}`,
+  `"projects": ${arrayOf(obj([
+    `"name": "Nom du projet"`,
+    `"context": "Cadre (projet de formation, personnel, associatif…) et période"`,
+    `"bullets": ["Ce que j'ai fait"]`,
+    `"technologies": ["Technologie"]`,
+    `"link": "URL publique, sinon vide"`,
+  ]))}`,
+  `"education": ${arrayOf(obj([
+    `"degree": "Diplôme préparé ou obtenu"`,
+    `"school": "Établissement"`,
+    `"location": "Ville"`,
+    `"start": "AAAA"`,
+    `"end": "AAAA ou En cours"`,
+    `"details": ["Rythme d'alternance, spécialité, mention…"]`,
+  ]))}`,
+  `"certifications": ["Certification"]`,
+  `"languages": ["Langue — niveau"]`,
+  `"interests": ["Centre d'intérêt"]`,
+  `"keywords": ${arrayOf(obj([
+    `"term": "Mot-clé exact de l'offre"`,
+    `"variants": ["Autre écriture acceptée"]`,
+    `"importance": "required | preferred"`,
+  ]))}`,
+  `"changes": ["Modification apportée au CV de base, et pourquoi"]`,
+  `"toConfirm": ["Point à confirmer avant envoi"]`,
+]
+
+/** CV adapté : il est rattaché à l'offre depuis laquelle le prompt a été lancé. */
+export const CV_SCHEMA = obj([`"schemaVersion": 1`, `"cv": ${obj(CV_LINES)}`])
+
 export function coverLetterSchema(keys: string[]): string {
   return obj([`"schemaVersion": 1`, `"coverLetters": ${obj(keys.map((k) => `"${k}": "..."`))}`])
 }
@@ -113,8 +179,9 @@ export const NO_INVENTION_RULES = `Règles impératives :
 /** Savoir-faire propre à la recherche d'alternance en France, commun à toutes les recherches. */
 export const SEARCH_METHOD = `Méthode de recherche :
 - Fais plusieurs recherches plutôt qu'une seule, en variant le vocabulaire : « alternance », « alternant(e) », « apprentissage », « apprenti(e) », « contrat de professionnalisation », combinés à l'intitulé du métier, à ses intitulés voisins, aux technologies clés, puis à la ville, aux communes voisines et au département.
+- Si mes critères donnent plusieurs intitulés, fais au moins une recherche complète pour chacun : la même alternance est publiée sous des noms différents.
 - Sources à consulter, dans cet ordre : pages carrière des entreprises (et leurs outils de recrutement : Welcome to the Jungle, Workday, SmartRecruiters, Teamtailor, Recruitee, Lever, Greenhouse…), La bonne alternance, France Travail, Apec, HelloWork, Indeed, LinkedIn, JobTeaser, puis les sites des écoles et CFA qui relaient des offres d'entreprises partenaires.
 - Quand une offre est relayée par un agrégateur, remonte à l'annonce d'origine et donne cette URL en priorité ; cite l'agrégateur dans "source".
-- Écarte les annonces qui sont en réalité des formations payantes ou des écoles qui recrutent des étudiants, et non des employeurs.
+- Beaucoup d'annonces sont publiées par des écoles ou des centres de formation (Studi, ISCOD, IFAG…). Si l'entreprise qui recrute est nommée, retiens l'offre sous le nom de cette entreprise. Sinon, ou si l'offre impose de suivre leur formation, écarte-la.
 - Une offre de stage, de CDI ou de CDD ne remplace pas une alternance : ne la retiens que si mes critères l'autorisent.
 - Pour chaque offre, contrôle : annonce en ligne à la date du jour, lieu dans ma zone, niveau d'études préparé compatible avec le mien, date de début compatible avec ma disponibilité, ancienneté de l'annonce dans la limite fixée.`

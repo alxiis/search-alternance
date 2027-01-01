@@ -1,6 +1,6 @@
 import type { Company, JobOffer } from '../types'
 import { normalizeText } from './text'
-import { cleanUrl } from './url'
+import { cleanUrl, hostOf } from './url'
 
 export interface JobIdentity {
   url: string
@@ -30,14 +30,21 @@ export function companyKey(name: string): string {
   return n.replace(LEGAL_FORMS, ' ').replace(/\s+/g, ' ').trim() || n
 }
 
-/** Clé d'un intitulé : sans mention de genre — « (H/F) », « F/H », « alternant(e) », « développeur·euse ». */
+const CONTRACT_WORDS = /\b(?:(?:en )?contrat (?:d |de |en )?|en )?(?:alternance|alternante?s?|apprentissage|apprentie?s?|professionnalisation)\b/g
+
+/**
+ * Clé d'un intitulé : sans mention de genre — « (H/F) », « F/H », « alternant(e) », « développeur·euse » —
+ * ni mention du contrat (« Alternance - Analyste SOC » et « Analyste SOC en alternance » sont le même poste).
+ */
 export function titleKey(title: string): string {
-  return normalizeText(
+  const full = normalizeText(
     title
+      .replace(/&/g, ' et ')
       .replace(/\b[hfmx](\s*[/-]\s*[hfmx]){1,2}\b/gi, ' ')
       .replace(/\(\s*(e|ne|se|euse|trice|rice|ère)\s*\)/gi, '')
       .replace(/[·•]\p{L}+/gu, ''),
   )
+  return full.replace(CONTRACT_WORDS, ' ').replace(/\s+/g, ' ').trim() || full
 }
 
 /** Mots significatifs d'un lieu : « Toulouse (31) », « 31000 Toulouse » et « Toulouse, France » donnent tous « toulouse ». */
@@ -54,6 +61,17 @@ function sameLocation(a: string, b: string): boolean {
   if (!wa.length || !wb.length) return true
   const [small, large] = wa.length <= wb.length ? [wa, wb] : [wb, wa]
   return small.every((w) => large.includes(w))
+}
+
+/**
+ * Si l'un des lieux est inconnu, deux annonces distinctes d'un même site sont deux postes (la même offre dans
+ * deux villes) ; vues sur deux sites, c'est la même offre relayée.
+ */
+function samePlace(job: JobOffer, candidate: JobIdentity): boolean {
+  if (!sameLocation(job.location, candidate.location)) return false
+  const bothKnown = locationWords(job.location).length > 0 && locationWords(candidate.location).length > 0
+  const host = hostOf(job.url)
+  return bothKnown || !host || host !== hostOf(candidate.url)
 }
 
 /** Détection par priorité : URL exacte, URL nettoyée, puis entreprise + intitulé + lieu. */
@@ -79,7 +97,7 @@ export function findDuplicateJob(
       j.companyId !== null &&
       keyById.get(j.companyId) === company &&
       titleKey(j.title) === title &&
-      sameLocation(j.location, candidate.location),
+      samePlace(j, candidate),
   )
   return byIdentity ? { job: byIdentity, reason: 'companyTitleLocation' } : null
 }

@@ -1,6 +1,7 @@
-import { CLOSED_STATUSES, REMOTE_LABELS } from '../data/constants'
-import type { Company, JobOffer, Profile, SearchCriteria } from '../types'
+import { CHANNEL_LABELS, CLOSED_STATUSES, REMOTE_LABELS } from '../data/constants'
+import type { Company, Contact, JobOffer, Profile, SearchCriteria } from '../types'
 import { formatDate, today } from '../utils/dates'
+import { removeContactDetails } from '../utils/privacy'
 
 function line(label: string, value: string | number | null | undefined): string {
   const v = typeof value === 'number' ? String(value) : (value ?? '').trim()
@@ -26,16 +27,20 @@ function experienceText(years: number, months: number): string {
 }
 
 /**
+ * Les textes libres (CV, expériences, projets, lettre…) sont débarrassés des coordonnées qu'ils contiendraient.
  * `includeLetter` : la lettre de base ne sert qu'aux prompts qui rédigent (analyse, lettre).
  * L'inclure dans une recherche allonge le prompt sans rien apporter.
+ * `criteria` : les critères joints au même prompt. Leur rayon l'emporte : deux rayons différents se contrediraient.
  */
-export function profileToText(p: Profile, { includeLetter = false }: { includeLetter?: boolean } = {}): string {
+export function profileToText(p: Profile, { includeLetter = false, criteria }: { includeLetter?: boolean; criteria?: SearchCriteria } = {}): string {
+  const free = (text: string) => removeContactDetails(text, p).trim()
   const text = block(
     line('Nom', `${p.firstName} ${p.lastName}`),
     line('Formation', p.education),
+    line('École', p.school),
     line("Niveau d'études", p.studyLevel),
     line('Ville', p.city),
-    line('Rayon de mobilité', p.mobilityRadiusKm ? `${p.mobilityRadiusKm} km` : ''),
+    line('Rayon de mobilité', p.mobilityRadiusKm && !criteria?.radiusKm ? `${p.mobilityRadiusKm} km` : ''),
     line('Recherche principale', p.mainSearch),
     line('Type de contrat', p.contractType),
     line('Disponibilité', p.availability),
@@ -47,13 +52,13 @@ export function profileToText(p: Profile, { includeLetter = false }: { includeLe
     line('LinkedIn', p.linkedin),
     line('GitHub', p.github),
     line('Portfolio', p.portfolio),
-    line('Informations complémentaires', p.extraInfo),
+    line('Informations complémentaires', free(p.extraInfo)),
   )
   const sections = text ? [text] : []
-  if (p.experiences.trim()) sections.push(`Expériences :\n${p.experiences.trim()}`)
-  if (p.projects.trim()) sections.push(`Projets :\n${p.projects.trim()}`)
-  if (p.cvText.trim()) sections.push(`Texte de mon CV :\n${p.cvText.trim()}`)
-  if (includeLetter && p.letterText.trim()) sections.push(`Ma lettre de motivation de base (style à respecter) :\n${p.letterText.trim()}`)
+  if (p.experiences.trim()) sections.push(`Expériences :\n${free(p.experiences)}`)
+  if (p.projects.trim()) sections.push(`Projets :\n${free(p.projects)}`)
+  if (p.cvText.trim()) sections.push(`Texte de mon CV :\n${free(p.cvText)}`)
+  if (includeLetter && p.letterText.trim()) sections.push(`Ma lettre de motivation de base (style à respecter) :\n${free(p.letterText)}`)
   return sections.join('\n\n') || 'Profil non renseigné.'
 }
 
@@ -61,6 +66,7 @@ export function criteriaToText(c: SearchCriteria | undefined): string {
   if (!c) return 'Aucun critère défini : déduis-les de mon profil (recherche principale, ville, rayon de mobilité, type de contrat).'
   return block(
     line('Métier recherché', c.jobTitle),
+    line('Autres intitulés à chercher', list(c.otherTitles)),
     line('Mots-clés', list(c.keywords)),
     line('Secteurs visés', list(c.sectors)),
     line('Ville', c.city),
@@ -143,12 +149,30 @@ export function companyToText(c: Company | undefined, fallbackName = ''): string
     line('Nom', c.name),
     line('Secteur', c.sector),
     line('Localisation', c.location),
+    line('Effectif', c.size),
     line('Site officiel', c.website),
     line('Page recrutement', c.careersUrl),
     line('Description', c.description),
     line('Sources connues', list(c.sources)),
     line('Notes', c.notes),
   )
+}
+
+export function contactToText(c: Contact): string {
+  const history = [...c.history]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((e) => `  - ${formatDate(e.date)} (${CHANNEL_LABELS[e.channel]})${e.note ? ` : ${e.note}` : ''}`)
+  return block(
+    line('Nom', c.name),
+    line('Fonction', c.role),
+    line('Mes notes', c.notes),
+    history.length ? `- Échanges précédents :\n${history.join('\n')}` : '',
+  )
+}
+
+/** Contacts déjà connus dans une entreprise, pour ne pas les faire rechercher à nouveau. */
+export function knownContactsText(contacts: Contact[]): string {
+  return contacts.map((c) => `- ${c.name}${c.role ? ` (${c.role})` : ''}`).join('\n')
 }
 
 export function jobToText(j: JobOffer, company: Company | undefined): string {
@@ -165,6 +189,7 @@ export function jobToText(j: JobOffer, company: Company | undefined): string {
     line("Niveau d'études demandé", j.studyLevel),
     line('Rémunération', j.salary),
     line('Date de publication', j.publishedAt ? formatDate(j.publishedAt) : ''),
+    line("Date limite de l'annonce", j.expiresAt ? formatDate(j.expiresAt) : ''),
     line('Source', j.source),
     line('Dernière vérification', j.verifiedAt ? formatDate(j.verifiedAt) : ''),
     line('Description', j.description),

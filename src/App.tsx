@@ -3,14 +3,17 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { useStore } from './hooks/useStore'
 import { UiProvider } from './hooks/useUi'
+import { CapturePage } from './pages/CapturePage'
 import { CompaniesPage } from './pages/CompaniesPage'
 import { CompanyDetailPage } from './pages/CompanyDetailPage'
+import { CvPrintPage } from './pages/CvPrintPage'
 import { CriteriaPage } from './pages/CriteriaPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DataPage } from './pages/DataPage'
 import { JobsPage } from './pages/JobsPage'
 import { KanbanPage } from './pages/KanbanPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ProspectionPage } from './pages/ProspectionPage'
 import { SearchPage } from './pages/SearchPage'
 
 export default function App() {
@@ -33,11 +36,15 @@ export default function App() {
         </div>
       )}
       <Routes>
+        {/* Page d'impression du CV : sans barre latérale ni en-tête. */}
+        <Route path="cv/:jobId" element={<CvPrintPage />} />
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
           <Route path="profil" element={<ProfilePage />} />
           <Route path="criteres" element={<CriteriaPage />} />
           <Route path="recherche" element={<SearchPage />} />
+          <Route path="prospection" element={<ProspectionPage />} />
+          <Route path="capture" element={<CapturePage />} />
           <Route path="offres" element={<JobsPage />} />
           <Route path="kanban" element={<KanbanPage />} />
           <Route path="entreprises" element={<CompaniesPage />} />

@@ -48,7 +48,7 @@ export function buildSimilarCompaniesPrompt(
   return buildPrompt(SIMILAR_COMPANIES_TEMPLATE, {
     today: todayText(),
     company: companyToText(company),
-    profile: profileToText(profile),
+    profile: profileToText(profile, { criteria }),
     criteria: criteriaToText(criteria),
     focus: focusSection(options.focus),
     known: knownSection(options.known, 'companies'),

@@ -1,6 +1,6 @@
 import { STATUS_META } from '../data/constants'
 import type { AppData, BackupFile, StoredFile } from '../types'
-import { emptyProfile, emptySettings, hydrateCompany, hydrateCriteria, hydrateJob } from '../lib/factories'
+import { hydrateCompany, hydrateCriteria, hydrateJob, hydrateProfile, hydrateSettings, isRecord } from '../lib/factories'
 import { toCsv } from '../utils/csv'
 import { today } from '../utils/dates'
 
@@ -57,11 +57,11 @@ export function parseBackup(text: string): AppData {
     blob: base64ToBlob(dataBase64, meta.mimeType),
   }))
   return {
-    profile: { ...emptyProfile(), ...b.profile },
-    settings: { ...emptySettings(), ...b.settings },
-    criteria: b.criteria.map(hydrateCriteria),
-    companies: b.companies.map(hydrateCompany),
-    jobs: b.jobs.map(hydrateJob),
+    profile: hydrateProfile(b.profile),
+    settings: hydrateSettings(b.settings),
+    criteria: b.criteria.filter(isRecord).map(hydrateCriteria),
+    companies: b.companies.filter(isRecord).map(hydrateCompany),
+    jobs: b.jobs.filter(isRecord).map(hydrateJob),
     files,
   }
 }

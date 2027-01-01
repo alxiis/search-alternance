@@ -5,7 +5,7 @@ export type ResolvedTheme = 'light' | 'dark'
 
 /** Même clé que le script anti-clignotement de index.html. */
 const STORAGE_KEY = 'suivi-alternance:theme'
-const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#f5f6f8', dark: '#0e131d' }
+const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#eef3f2', dark: '#0e1917' }
 
 interface ThemeApi {
   /** Choix de l'utilisateur (« system » tant qu'il n'a rien choisi). */
