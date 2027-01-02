@@ -1,6 +1,7 @@
 import { Building2, Plus, Search, Target } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { CompanyPromptBar } from '../components/CompanyPromptBar'
 import { CompanyTable } from '../components/CompanyTable'
 import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
@@ -9,7 +10,8 @@ import { useStore } from '../hooks/useStore'
 import { useToast } from '../hooks/useToast'
 import { ALL_PROSPECT_STATUSES, PROSPECT_META } from '../data/constants'
 import { emptyCompany } from '../lib/factories'
-import type { ProspectStatus } from '../types'
+import type { Company, ProspectStatus } from '../types'
+import { isHandled } from '../utils/companies'
 import { findCompanyByName } from '../utils/dedupe'
 import { matchTexts } from '../utils/textSearch'
 
@@ -21,13 +23,43 @@ export function CompaniesPage() {
   const [prospect, setProspect] = useState<ProspectStatus | ''>('')
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [excludeHandled, setExcludeHandled] = useState(false)
 
-  const visible = useMemo(() => {
-    const matches = matchTexts(query, data.companies.map((c) => [c.name, c.sector, c.location, c.notes, ...c.contacts.map((p) => `${p.name} ${p.role}`)].join(' ')))
-    return data.companies
-      .filter((c, i) => matches[i] && (!prospect || c.prospectStatus === prospect))
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  }, [data.companies, query, prospect])
+  const sorted = useMemo(() => [...data.companies].sort((a, b) => a.name.localeCompare(b.name, 'fr')), [data.companies])
+  const matching = useMemo(() => {
+    const matches = matchTexts(query, sorted.map((c) => [c.name, c.sector, c.location, c.notes, ...c.contacts.map((p) => `${p.name} ${p.role}`)].join(' ')))
+    return sorted.filter((c, i) => matches[i] && (!prospect || c.prospectStatus === prospect))
+  }, [sorted, query, prospect])
+  const handled = useMemo(() => new Set(data.companies.filter((c) => isHandled(c, data.jobs)).map((c) => c.id)), [data.companies, data.jobs])
+  const kept = (c: Company) => !excludeHandled || !handled.has(c.id)
+  const visible = matching.filter(kept)
+
+  // Le prompt reprend les lignes cochées, même masquées par une recherche ; sans case cochée, toute la liste affichée.
+  const picked = sorted.filter((c) => ticked.has(c.id))
+  const included = picked.length ? picked.filter(kept) : visible
+  const hidden = included.filter((c) => !visible.includes(c)).length
+  const excluded = matching.length - visible.length
+  const note = picked.length
+    ? `Celles que vous avez cochées${included.length < picked.length ? ', sans les déjà traitées' : ''}${hidden ? `, ${hidden < included.length ? `dont ${hidden} ` : ''}hors de la liste affichée` : ''}.`
+    : visible.length === data.companies.length ? 'Toutes vos entreprises. Cochez des lignes pour en choisir.'
+    : matching.length === data.companies.length ? `Toutes, sauf ${excluded} déjà contactée${excluded > 1 ? 's' : ''} ou avec une candidature prête.`
+    : `Celles de la liste affichée, sur ${data.companies.length}.`
+
+  const toggle = (id: string) => setTicked((cur) => {
+    const next = new Set(cur)
+    if (!next.delete(id)) next.add(id)
+    return next
+  })
+  const toggleAll = () => setTicked((cur) => {
+    const next = new Set(cur)
+    const all = visible.every((c) => cur.has(c.id))
+    for (const c of visible) {
+      if (all) next.delete(c.id)
+      else next.add(c.id)
+    }
+    return next
+  })
 
   const create = async (e: FormEvent) => {
     e.preventDefault()
@@ -61,10 +93,15 @@ export function CompaniesPage() {
       </div>
 
       <div className="card">
-        {visible.length === 0 ? (
+        {data.companies.length > 0 && (
+          <CompanyPromptBar companies={included} note={note} handledCount={matching.filter((c) => handled.has(c.id)).length} excludeHandled={excludeHandled} onExcludeHandled={setExcludeHandled} onClear={picked.length ? () => setTicked(new Set()) : undefined} />
+        )}
+        {visible.length === 0 && matching.length > 0 ? (
+          <EmptyState icon={Building2} title="Tout est déjà traité" description="Décochez « Exclure les déjà traitées » pour revoir ces entreprises." />
+        ) : visible.length === 0 ? (
           <EmptyState icon={Building2} title={data.companies.length ? 'Aucun résultat' : 'Aucune entreprise'} description={data.companies.length ? 'Aucune entreprise ne correspond à cette recherche.' : 'Les entreprises apparaissent quand vous ajoutez une offre ou importez un résultat Claude.'} />
         ) : (
-          <CompanyTable companies={visible} jobs={data.jobs} />
+          <CompanyTable companies={visible} jobs={data.jobs} selection={{ ids: ticked, onToggle: toggle, onToggleAll: toggleAll }} />
         )}
       </div>
 

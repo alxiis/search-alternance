@@ -309,6 +309,7 @@ export type PromptKind =
   | 'tailorCv'
   | 'findContacts'
   | 'contactMessage'
+  | 'companyCvs'
 
 export interface PromptResult {
   kind: PromptKind
@@ -320,6 +321,8 @@ export interface PromptResult {
   companyId?: string
   /** Vrai si la réponse est un texte à copier (message, e-mail) et non un JSON à importer. */
   noImport?: boolean
+  /** Marche à suivre affichée au-dessus du prompt, si elle diffère de l'habituelle. */
+  steps?: string[]
 }
 
 export interface FollowUpTask {
